@@ -1,0 +1,6 @@
+package com.hotel.common.enums;
+
+public enum HousekeepingType {
+    STANDARD_CLEANING, DEEP_CLEANING, ROOM_INSPECTION, LINEN_REPLACEMENT,
+    BATHROOM_CLEANING, RESTOCKING, SPECIAL_GUEST_REQUEST
+}

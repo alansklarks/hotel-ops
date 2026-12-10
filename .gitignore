@@ -1,0 +1,10 @@
+target/
+backend/target/
+frontend/node_modules/
+frontend/dist/
+backend/src/main/resources/static/
+data/
+*.log
+.idea/
+*.iml
+.DS_Store
