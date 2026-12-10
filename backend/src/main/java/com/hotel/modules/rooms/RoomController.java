@@ -157,7 +157,7 @@ public class RoomController {
                 .toList();
         boolean occupied = stays.findByRoomIdAndStatus(id, com.hotel.common.enums.StayStatus.ACTIVE).stream()
                 .anyMatch(s -> from.isBefore(s.getExpectedCheckOut().plusDays(1))
-                        && to.isAfter(s.getActualCheckIn().toLocalDate().minusDays(1)));
+                        && to.isAfter(s.getActualCheckIn().atZone(java.time.ZoneOffset.UTC).toLocalDate().minusDays(1)));
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("roomId", id);
         m.put("from", from);

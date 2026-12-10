@@ -59,15 +59,11 @@
             <version>${hibernate-community-dialects.version}</version>
         </dependency>
 
-        <!-- Flyway migrations (SQLite support lives in flyway-sqlite since Flyway 10) -->
+        <!-- Flyway migrations. SQLite support ships inside flyway-core
+             (org.flywaydb.core.internal.database.sqlite.SQLiteDatabaseType). -->
         <dependency>
             <groupId>org.flywaydb</groupId>
             <artifactId>flyway-core</artifactId>
-            <version>${flyway.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>org.flywaydb</groupId>
-            <artifactId>flyway-sqlite</artifactId>
             <version>${flyway.version}</version>
         </dependency>
 

@@ -13,7 +13,10 @@ public class AuditService {
     private final AuditLogRepository repository;
     private final CurrentUser currentUser;
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    // REQUIRED (join the caller's transaction): with SQLite's single writer,
+    // a REQUIRES_NEW audit insert blocks on the outer transaction's lock and
+    // poisons it rollback-only. Joining flushes the audit row atomically.
+    @Transactional(propagation = Propagation.REQUIRED)
     public void log(String action, String entityType, Long entityId, String details) {
         try {
             AuditLog log = new AuditLog();

@@ -42,7 +42,7 @@ public class DashboardController {
         Long hotelId = context.currentHotelId();
         LocalDate today = LocalDate.now();
         var activeRooms = rooms.findByHotelIdAndArchivedFalse(hotelId);
-        Map<String, Long> byStatus = activeRooms.stream()
+        Map<RoomStatus, Long> byStatus = activeRooms.stream()
                 .map(r -> roomService.effectiveStatus(r))
                 .collect(Collectors.groupingBy(s -> s, Collectors.counting()));
 

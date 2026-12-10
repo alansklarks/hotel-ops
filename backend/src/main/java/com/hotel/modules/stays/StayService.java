@@ -17,7 +17,9 @@ import com.hotel.modules.rooms.RoomRepository;
 import com.hotel.modules.rooms.RoomService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -38,13 +40,21 @@ public class StayService {
     private final InvoiceService invoiceService;
     private final NotificationRepository notifications;
     private final AuditService audit;
+    private final PlatformTransactionManager txManager;
+    private final Object checkInLock = new Object();
 
     static BigDecimal money(BigDecimal v) {
         return v == null ? BigDecimal.ZERO : v.setScale(2, RoundingMode.HALF_UP);
     }
 
-    @Transactional
     public Stay checkIn(Long reservationId, Long roomId, Integer occupants, String createdBy) {
+        synchronized (checkInLock) {
+            return new TransactionTemplate(txManager).execute(status ->
+                    checkInInternal(reservationId, roomId, occupants, createdBy));
+        }
+    }
+
+    private Stay checkInInternal(Long reservationId, Long roomId, Integer occupants, String createdBy) {
         Reservation res = reservations.findById(reservationId)
                 .orElseThrow(() -> ApiException.notFound("Reservation", reservationId));
         if (res.getStatus() != ReservationStatus.CONFIRMED && res.getStatus() != ReservationStatus.PENDING) {
@@ -59,7 +69,8 @@ public class StayService {
             }
             effectiveRoomId = assigned.get(0);
         }
-        Room room = rooms.findById(effectiveRoomId).orElseThrow(() -> ApiException.notFound("Room", effectiveRoomId));
+        Long roomIdForError = effectiveRoomId;
+        Room room = rooms.findById(effectiveRoomId).orElseThrow(() -> ApiException.notFound("Room", roomIdForError));
         if (!assigned.contains(effectiveRoomId)) {
             // Explicit room choice at check-in must still respect conflicts.
             reservationService.assertRoomAvailable(effectiveRoomId, res.getCheckInDate(), res.getCheckOutDate(), reservationId);

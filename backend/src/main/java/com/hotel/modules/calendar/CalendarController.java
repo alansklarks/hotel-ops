@@ -85,7 +85,7 @@ public class CalendarController {
             String guestName = guests.findById(stay.getGuestId())
                     .map(g -> g.getFirstName() + " " + g.getLastName()).orElse("Guest");
             events.add(new CalendarEvent("stay-" + stay.getId(), guestName + " (in-house)",
-                    stay.getActualCheckIn().toLocalDate().toString(), stay.getExpectedCheckOut().toString(),
+                    stay.getActualCheckIn().atZone(java.time.ZoneOffset.UTC).toLocalDate().toString(), stay.getExpectedCheckOut().toString(),
                     String.valueOf(stay.getRoomId()), "STAY", stay.getReservationId(), stay.getRoomId(),
                     "ACTIVE", guestName));
         }
@@ -101,7 +101,7 @@ public class CalendarController {
             if (t.getRoomId() == null) continue;
             if (t.getStatus() == com.hotel.common.enums.MaintenanceStatus.COMPLETED
                     || t.getStatus() == com.hotel.common.enums.MaintenanceStatus.CANCELLED) continue;
-            LocalDate s = t.getCreatedAt() == null ? start : t.getCreatedAt().toLocalDate();
+            LocalDate s = t.getCreatedAt() == null ? start : t.getCreatedAt().atZone(java.time.ZoneOffset.UTC).toLocalDate();
             if (s.isBefore(start)) s = start;
             events.add(new CalendarEvent("maint-" + t.getId(), "Maintenance: " + t.getTitle(),
                     s.toString(), end.toString(), String.valueOf(t.getRoomId()),

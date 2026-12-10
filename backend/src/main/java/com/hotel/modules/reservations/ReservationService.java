@@ -14,7 +14,9 @@ import com.hotel.modules.rooms.RoomService;
 import com.hotel.modules.stays.StayRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -44,6 +46,14 @@ public class ReservationService {
     private final RoomService roomService;
     private final HotelContextService hotelContext;
     private final AuditService audit;
+    private final PlatformTransactionManager txManager;
+
+    /**
+     * Single-process mutex held across check-and-insert AND commit (via
+     * TransactionTemplate inside the lock), so two simultaneous clients in
+     * this desktop process can never both win the same room/dates on SQLite.
+     */
+    private final Object reservationLock = new Object();
 
     // ---------- pricing (BigDecimal only) ----------
     public record PriceBreakdown(int nights, BigDecimal ratePerNight, BigDecimal subtotal,
@@ -91,7 +101,7 @@ public class ReservationService {
             }
         }
         for (var stay : stays.findByRoomIdAndStatus(roomId, StayStatus.ACTIVE)) {
-            LocalDate stayIn = stay.getActualCheckIn().toLocalDate();
+            LocalDate stayIn = stay.getActualCheckIn().atZone(java.time.ZoneOffset.UTC).toLocalDate();
             LocalDate stayOut = stay.getExpectedCheckOut();
             if (in.isBefore(stayOut) && out.isAfter(stayIn)) {
                 conflicts.add("Room " + room.getRoomNumber() + " is occupied by an active stay");
@@ -114,8 +124,19 @@ public class ReservationService {
     }
 
     // ---------- create / update ----------
-    @Transactional
     public Reservation create(Long hotelId, Long guestId, List<Long> roomIds,
+                              LocalDate in, LocalDate out, int adults, int children,
+                              BigDecimal ratePerNightOverride, BigDecimal discount,
+                              BigDecimal deposit, String bookingSource, String specialRequests,
+                              String internalNotes, String createdBy) {
+        synchronized (reservationLock) {
+            return new TransactionTemplate(txManager).execute(status -> createInternal(hotelId, guestId, roomIds,
+                    in, out, adults, children, ratePerNightOverride, discount, deposit,
+                    bookingSource, specialRequests, internalNotes, createdBy));
+        }
+    }
+
+    private Reservation createInternal(Long hotelId, Long guestId, List<Long> roomIds,
                               LocalDate in, LocalDate out, int adults, int children,
                               BigDecimal ratePerNightOverride, BigDecimal discount,
                               BigDecimal deposit, String bookingSource, String specialRequests,
@@ -177,8 +198,16 @@ public class ReservationService {
         return saved;
     }
 
-    @Transactional
     public Reservation updateDatesAndRooms(Long reservationId, LocalDate in, LocalDate out,
+                                           List<Long> roomIds, BigDecimal discount,
+                                           BigDecimal ratePerNightOverride) {
+        synchronized (reservationLock) {
+            return new TransactionTemplate(txManager).execute(status -> updateInternal(reservationId, in, out,
+                    roomIds, discount, ratePerNightOverride));
+        }
+    }
+
+    private Reservation updateInternal(Long reservationId, LocalDate in, LocalDate out,
                                            List<Long> roomIds, BigDecimal discount,
                                            BigDecimal ratePerNightOverride) {
         Reservation res = reservations.findById(reservationId)
@@ -238,8 +267,13 @@ public class ReservationService {
         return saved;
     }
 
-    @Transactional
     public Reservation cancel(Long reservationId) {
+        synchronized (reservationLock) {
+            return new TransactionTemplate(txManager).execute(status -> cancelInternal(reservationId));
+        }
+    }
+
+    private Reservation cancelInternal(Long reservationId) {
         Reservation res = reservations.findById(reservationId)
                 .orElseThrow(() -> ApiException.notFound("Reservation", reservationId));
         if (res.getStatus() == ReservationStatus.CHECKED_IN || res.getStatus() == ReservationStatus.CHECKED_OUT) {
@@ -251,10 +285,11 @@ public class ReservationService {
         return saved;
     }
 
-    @Transactional
+    @Transactional(readOnly = true)
     public Reservation assignRooms(Long reservationId, List<Long> roomIds) {
         Reservation res = reservations.findById(reservationId)
                 .orElseThrow(() -> ApiException.notFound("Reservation", reservationId));
+        // updateDatesAndRooms serializes check-and-insert under reservationLock.
         return updateDatesAndRooms(reservationId, res.getCheckInDate(), res.getCheckOutDate(),
                 roomIds, null, null);
     }
