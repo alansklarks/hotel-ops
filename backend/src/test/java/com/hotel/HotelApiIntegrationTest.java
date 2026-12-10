@@ -173,6 +173,37 @@ class HotelApiIntegrationTest {
     }
 
     @Test
+    void calendarMoveValidatesConflicts() throws Exception {
+        Room room101 = room("101");
+        Room room102 = room("102");
+        Guest g = guest("Move", "Tester");
+        LocalDate in = LocalDate.now().plusDays(90);
+        LocalDate out = in.plusDays(3);
+        var res = reservationService.create(1L, g.getId(), List.of(room101.getId()), in, out,
+                1, 0, null, null, null, "DIRECT", null, null, "test");
+        // Occupier of room 102 for the target window
+        reservationService.create(1L, g.getId(), List.of(room102.getId()), in.plusDays(1), in.plusDays(2),
+                1, 0, null, null, null, "DIRECT", null, null, "test");
+
+        // Drag onto occupied room 102 -> 409, reservation unchanged
+        mockMvc.perform(put("/api/v1/reservations/" + res.getId() + "/move")
+                        .header("Authorization", "Bearer " + adminToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"checkInDate\":\"" + in + "\",\"checkOutDate\":\"" + out
+                                + "\",\"roomId\":" + room102.getId() + "}"))
+                .andExpect(status().isConflict());
+
+        // Drag to free dates in the same room -> 200 with new dates
+        mockMvc.perform(put("/api/v1/reservations/" + res.getId() + "/move")
+                        .header("Authorization", "Bearer " + adminToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"checkInDate\":\"" + in.plusDays(10) + "\",\"checkOutDate\":\"" + out.plusDays(10)
+                                + "\",\"roomId\":" + room101.getId() + "}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.checkInDate").value(in.plusDays(10).toString()));
+    }
+
+    @Test
     void systemHealthIsPublic() throws Exception {
         mockMvc.perform(get("/api/v1/system/health")).andExpect(status().isOk());
     }

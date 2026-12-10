@@ -160,6 +160,31 @@ public class ReportController {
         return Map.of("taskCount", tasks.size(), "totalCost", money(total));
     }
 
+    @GetMapping("/export.pdf")
+    public ResponseEntity<byte[]> exportPdf(@RequestParam(required = false) LocalDate from,
+                                            @RequestParam(required = false) LocalDate to) {
+        var occ = occupancy(from, to);
+        var rev = revenue(from, to);
+        List<String> lines = new ArrayList<>();
+        lines.add("Period: " + rev.get("from") + " to " + rev.get("to"));
+        lines.add("Total revenue: " + rev.get("totalRevenue") + " " + rev.get("currency"));
+        lines.add("ADR: " + rev.get("adr") + "  RevPAR: " + rev.get("revpar"));
+        lines.add("");
+        lines.add("date, occupancy%, revenue");
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> daily = (List<Map<String, Object>>) rev.get("daily");
+        Map<String, Object> revByDate = new HashMap<>();
+        daily.forEach(d -> revByDate.put(String.valueOf(d.get("date")), d.get("revenue")));
+        occ.forEach(row -> lines.add(row.get("date") + ", " + row.get("occupancyPercent") + "%, "
+                + revByDate.getOrDefault(String.valueOf(row.get("date")), 0)));
+        byte[] pdf = com.hotel.modules.payments.PdfUtil.textPdf(
+                "Hotel Report — " + context.currentHotel().getName(), lines);
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"hotel-report.pdf\"")
+                .body(pdf);
+    }
+
     @GetMapping("/export.csv")
     public ResponseEntity<byte[]> exportCsv(@RequestParam(required = false) LocalDate from,
                                             @RequestParam(required = false) LocalDate to) {

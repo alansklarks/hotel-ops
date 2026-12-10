@@ -5,11 +5,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Minimal single-page PDF writer for invoices (no external iText dependency). */
-final class PdfUtil {
+public final class PdfUtil {
 
     private PdfUtil() {}
 
-    static byte[] invoicePdf(PaymentController.InvoiceDto inv, String hotelName) {
+    public static byte[] invoicePdf(PaymentController.InvoiceDto inv, String hotelName) {
         List<String> lines = new ArrayList<>();
         lines.add(hotelName == null ? "Hotel" : hotelName);
         lines.add("INVOICE " + inv.invoiceNumber());
@@ -59,6 +59,21 @@ final class PdfUtil {
         }
         pdf.append("trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n").append(xref).append("\n%%EOF\n");
         return pdf.toString().getBytes(StandardCharsets.UTF_8);
+    }
+
+    public static byte[] textPdf(String title, List<String> lines) {
+        List<String> all = new ArrayList<>();
+        all.add(title);
+        all.add("");
+        all.addAll(lines);
+        StringBuilder content = new StringBuilder();
+        content.append("BT /F1 16 Tf 56 760 Td (").append(esc(all.get(0))).append(") Tj ET\n");
+        content.append("BT /F1 11 Tf 56 720 Td 16 TL\n");
+        for (int i = 1; i < all.size(); i++) {
+            content.append("(").append(esc(all.get(i))).append(") Tj T*\n");
+        }
+        content.append("ET\n");
+        return buildPdf(content.toString());
     }
 
     private static String esc(String s) {

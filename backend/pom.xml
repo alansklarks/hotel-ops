@@ -118,6 +118,9 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <configuration>
+                    <!-- java -jar launches the desktop shell; pass server-only arg for headless API mode.
+                         jpackage uses JarLauncher as main class (fat-jar classes live under BOOT-INF). -->
+                    <mainClass>com.hotel.desktop.DesktopLauncher</mainClass>
                     <excludes>
                         <exclude>
                             <groupId>org.projectlombok</groupId>
