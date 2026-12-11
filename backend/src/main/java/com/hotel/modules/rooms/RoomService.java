@@ -20,7 +20,7 @@ import java.util.Set;
 /**
  * Room status is derived, never trusted from a single stored field:
  * maintenance blocks/tasks, active stays, housekeeping state and
- * reservations covering today all contribute (PLAN §4.2 / §15).
+ * reservations covering today all contribute.
  */
 @Service
 @RequiredArgsConstructor

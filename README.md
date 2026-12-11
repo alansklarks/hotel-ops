@@ -5,8 +5,7 @@ A standalone desktop Hotel Management System: **Java 21 + Spring Boot** backend
 **JavaFX WebView**, a native **system-tray** interface and a native **settings
 window** — no separately installed web server, Java runtime or browser required.
 
-Implements `PLAN.md` / `CHECKLIST.md` (phases 1–12). See `docs/` for architecture,
-database, API and deployment details.
+See `docs/` for architecture, database, API and deployment details.
 
 ## Quick start
 
@@ -140,7 +139,6 @@ docs/       architecture.md · database.md · api.md · deployment.md
 assets/     application icon
 ```
 
-See `PLAN.md` for the full specification and `CHECKLIST.md` for the
-implementation checklist (remaining unchecked items are the Windows/macOS
-installer builds, which must run on those OSes via `scripts/package-app.sh`,
-and GUI tray/window tests that need a display).
+Remaining work: the Windows/macOS installer builds, which must run on those
+OSes via `scripts/package-app.sh`, and GUI tray/window tests that need a
+display.

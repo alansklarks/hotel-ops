@@ -24,7 +24,7 @@ import java.util.concurrent.Executors;
 /**
  * JavaFX desktop shell. Responsibilities are lifecycle-only (window, tray,
  * settings, WebView host); all hotel business logic lives in Spring Boot and
- * the React UI talks to it over the local REST API (PLAN §15).
+ * the React UI talks to it over the local REST API.
  *
  * Closing the window minimizes to the tray by default; exiting from the tray
  * (or when tray is unavailable) shuts Spring Boot down cleanly.

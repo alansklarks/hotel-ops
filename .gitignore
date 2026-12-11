@@ -9,3 +9,4 @@ data/
 *.iml
 .DS_Store
 dist-app/
+.vscode/settings.json
