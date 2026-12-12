@@ -8,10 +8,15 @@ import javafx.scene.layout.GridPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 
+import javafx.application.Platform;
+
 import java.awt.Desktop;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
 /**
@@ -122,12 +127,83 @@ public class SettingsWindow {
         }
     }
 
+    /**
+     * Opens a directory in the OS file manager without ever blocking or
+     * throwing on the JavaFX Application Thread.
+     *
+     * The previous implementation called {@code Desktop.getDesktop().open()}
+     * directly in the button handler and caught only {@code IOException}.
+     * On Linux that deadlocks against GTK when called from the JavaFX thread
+     * (AWT and JavaFX fight over the GTK/display locks), freezing the whole
+     * app, and {@code Desktop.getDesktop()} can also throw unchecked
+     * {@code HeadlessException}/{@code UnsupportedOperationException} on
+     * headless or Wayland-only sessions. So: spawn the platform opener
+     * process on a background daemon thread instead, fall back to AWT
+     * Desktop (also off the FX thread), and report failures via an alert
+     * that shows the path instead of letting the exception escape the handler.
+     */
     private void open(Path dir) {
         try {
             Files.createDirectories(dir);
-            if (Desktop.isDesktopSupported()) Desktop.getDesktop().open(dir.toFile());
-        } catch (IOException e) {
-            new Alert(Alert.AlertType.ERROR, "Could not open " + dir + ": " + e.getMessage()).showAndWait();
+        } catch (Exception e) {
+            showOpenError(dir, e.getMessage());
+            return;
         }
+        Thread t = new Thread(() -> openInBackground(dir), "open-directory");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private void openInBackground(Path dir) {
+        String detail = null;
+        try {
+            if (trySystemOpener(dir)) return;
+        } catch (Throwable e) {
+            if (e instanceof InterruptedException) Thread.currentThread().interrupt();
+            detail = e.getMessage();
+        }
+        try {
+            if (Desktop.isDesktopSupported()) {
+                Desktop.getDesktop().open(dir.toFile());
+                return;
+            }
+        } catch (Throwable e) {
+            detail = e.getMessage();
+        }
+        showOpenError(dir, detail);
+    }
+
+    private boolean trySystemOpener(Path dir) throws IOException, InterruptedException {
+        Process process = new ProcessBuilder(openerCommand(System.getProperty("os.name", ""), dir))
+                .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                .redirectError(ProcessBuilder.Redirect.DISCARD)
+                .start();
+        if (isWindows(System.getProperty("os.name", ""))) {
+            // explorer.exe exits with code 1 even when it succeeds; don't wait on it.
+            return true;
+        }
+        boolean finished = process.waitFor(5, TimeUnit.SECONDS);
+        // Not finished after 5s = the opener is waiting on the file manager it launched.
+        return !finished || process.exitValue() == 0;
+    }
+
+    private void showOpenError(Path dir, String detail) {
+        String message = "Could not open " + dir + (detail == null || detail.isBlank() ? "" : ": " + detail)
+                + "\nOpen this path manually in your file manager.";
+        Runnable show = () -> new Alert(Alert.AlertType.ERROR, message).showAndWait();
+        if (Platform.isFxApplicationThread()) show.run();
+        else Platform.runLater(show);
+    }
+
+    static boolean isWindows(String osName) {
+        return osName.toLowerCase(Locale.ROOT).contains("win");
+    }
+
+    /** Platform file-manager opener command for a directory (kept package-visible for tests). */
+    static List<String> openerCommand(String osName, Path dir) {
+        String os = osName.toLowerCase(Locale.ROOT);
+        if (os.contains("win")) return List.of("explorer.exe", dir.toString());
+        if (os.contains("mac")) return List.of("open", dir.toString());
+        return List.of("xdg-open", dir.toString());
     }
 }
