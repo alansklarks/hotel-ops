@@ -1,6 +1,6 @@
 import { useId, useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useNavigate } from 'react-router-dom';
@@ -12,7 +12,8 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input, Textarea } from '@/components/ui/input';
 import { useFormDraft } from '@/hooks/useFormDraft';
-import { dateFormatHint } from '@/lib/utils';
+import { dateFormatHint, todayISO } from '@/lib/utils';
+import DatePicker from '@/components/DatePicker';
 import { Card, CardContent } from '@/components/ui/card';
 import { EmptyState, ErrorState, Field, LoadingState, Modal } from '@/components/Modal';
 
@@ -68,7 +69,15 @@ export function GuestFormFields({ form, idDocumentTypes }: {
       <Field label="Email"><Input type="email" {...register('email')} /></Field>
       <Field label="Phone"><Input {...register('phone')} /></Field>
       <Field label="Country"><Input {...register('country')} /></Field>
-      <Field label="Date of birth" hint={dateFormatHint(dateOfBirth)}><Input type="date" {...register('dateOfBirth')} /></Field>
+      <Field label="Date of birth" hint={dateFormatHint(dateOfBirth)}>
+        <Controller
+          control={form.control}
+          name="dateOfBirth"
+          render={({ field }) => (
+            <DatePicker value={field.value ?? ''} onChange={field.onChange} max={todayISO()} />
+          )}
+        />
+      </Field>
       <div className="sm:col-span-2"><Field label="Address"><Input {...register('address')} /></Field></div>
       <Field label="ID document type" hint="Pick a previous type or type a new one">
         <Input list={datalistId} {...register('idDocumentType')} placeholder="Passport" />

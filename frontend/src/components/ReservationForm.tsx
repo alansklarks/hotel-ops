@@ -8,11 +8,12 @@ import { toast } from '@/store/toast';
 import { useGuests, useHotel, useRooms } from '@/hooks/useHotelData';
 import { useFormDraft } from '@/hooks/useFormDraft';
 import { draftSignature } from '@/lib/drafts';
-import { dateFormatHint, money, nightsBetween } from '@/lib/utils';
+import { addDaysISO, dateFormatHint, money, nightsBetween } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input, NumberStepper, Select, Textarea } from '@/components/ui/input';
 import { Field } from '@/components/Modal';
 import GuestPicker from '@/components/GuestPicker';
+import DatePicker from '@/components/DatePicker';
 
 /** Draft key for a reservation dialog — parents pass the same key to the
  *  surrounding Modal so its reset button clears this form's draft. */
@@ -157,10 +158,26 @@ export default function ReservationForm({ reservation, initial, draftKey, onClos
           </Select>
         </Field>
         <Field label="Check-in *" error={errors.checkInDate?.message} hint={dateFormatHint(watched.checkInDate)}>
-          <Input type="date" {...register('checkInDate')} />
+          <Controller
+            control={form.control}
+            name="checkInDate"
+            render={({ field }) => (
+              <DatePicker value={field.value ?? ''} onChange={field.onChange} />
+            )}
+          />
         </Field>
         <Field label="Check-out *" error={errors.checkOutDate?.message} hint={dateFormatHint(watched.checkOutDate)}>
-          <Input type="date" {...register('checkOutDate')} />
+          <Controller
+            control={form.control}
+            name="checkOutDate"
+            render={({ field }) => (
+              <DatePicker
+                value={field.value ?? ''}
+                onChange={field.onChange}
+                min={watched.checkInDate ? addDaysISO(watched.checkInDate, 1) : undefined}
+              />
+            )}
+          />
         </Field>
         <Field label="Adults" error={errors.adults?.message}>
           <Controller

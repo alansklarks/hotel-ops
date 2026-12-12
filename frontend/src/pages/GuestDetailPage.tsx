@@ -3,14 +3,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api, type Guest } from '@/lib/api';
 import { toast } from '@/store/toast';
-import { dateFormatHint, formatDate, money } from '@/lib/utils';
+import { dateFormatHint, formatDate, money, todayISO } from '@/lib/utils';
+import DatePicker from '@/components/DatePicker';
 import { Button } from '@/components/ui/button';
 import { Input, Textarea } from '@/components/ui/input';
 import { useGuests } from '@/hooks/useHotelData';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge, StatusBadge } from '@/components/ui/badge';
 import { ErrorState, Field, LoadingState } from '@/components/Modal';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { previousIdDocumentTypes, type GuestFormValues } from './GuestsPage';
@@ -84,7 +85,16 @@ export default function GuestDetailPage() {
                 <Field label="Email"><Input type="email" defaultValue={g.email ?? ''} {...form.register('email')} /></Field>
                 <Field label="Phone"><Input defaultValue={g.phone ?? ''} {...form.register('phone')} /></Field>
                 <Field label="Country"><Input defaultValue={g.country ?? ''} {...form.register('country')} /></Field>
-                <Field label="Date of birth" hint={dateFormatHint(dateOfBirth ?? g.dateOfBirth)}><Input type="date" defaultValue={g.dateOfBirth ?? ''} {...form.register('dateOfBirth')} /></Field>
+                <Field label="Date of birth" hint={dateFormatHint(dateOfBirth ?? g.dateOfBirth)}>
+                  <Controller
+                    control={form.control}
+                    name="dateOfBirth"
+                    defaultValue={g.dateOfBirth ?? ''}
+                    render={({ field }) => (
+                      <DatePicker value={field.value ?? ''} onChange={field.onChange} max={todayISO()} />
+                    )}
+                  />
+                </Field>
                 <div className="sm:col-span-2"><Field label="Address"><Input defaultValue={g.address ?? ''} {...form.register('address')} /></Field></div>
                 <Field label="ID document type" hint="Pick a previous type or type a new one">
                   <Input list={datalistId} defaultValue={g.idDocumentType ?? ''} {...form.register('idDocumentType')} />

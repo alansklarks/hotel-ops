@@ -4,7 +4,8 @@ import { useSearchParams } from 'react-router-dom';
 import { api, type Reservation, type Stay } from '@/lib/api';
 import { toast } from '@/store/toast';
 import { useGuests, useRooms } from '@/hooks/useHotelData';
-import { dateFormatHint, formatDate, formatDateTime, money, todayISO } from '@/lib/utils';
+import { addDaysISO, dateFormatHint, formatDate, formatDateTime, money, todayISO } from '@/lib/utils';
+import DatePicker from '@/components/DatePicker';
 import { Button } from '@/components/ui/button';
 import { Input, NumberStepper, Select } from '@/components/ui/input';
 import GuestPicker from '@/components/GuestPicker';
@@ -198,8 +199,12 @@ export default function FrontDeskPage() {
               {rooms.data?.map((r) => <option key={r.id} value={r.id}>Room {r.roomNumber} — {r.status.replace(/_/g, ' ')}</option>)}
             </Select>
           </Field>
-          <Field label="Check-in" hint={dateFormatHint(walkIn.checkInDate)}><Input type="date" value={walkIn.checkInDate} onChange={(e) => setWalkIn({ ...walkIn, checkInDate: e.target.value })} /></Field>
-          <Field label="Check-out" hint={dateFormatHint(walkIn.checkOutDate)}><Input type="date" value={walkIn.checkOutDate} onChange={(e) => setWalkIn({ ...walkIn, checkOutDate: e.target.value })} /></Field>
+          <Field label="Check-in" hint={dateFormatHint(walkIn.checkInDate)}>
+            <DatePicker value={walkIn.checkInDate} onChange={(checkInDate) => setWalkIn((w) => ({ ...w, checkInDate }))} />
+          </Field>
+          <Field label="Check-out" hint={dateFormatHint(walkIn.checkOutDate)}>
+            <DatePicker value={walkIn.checkOutDate} onChange={(checkOutDate) => setWalkIn((w) => ({ ...w, checkOutDate }))} min={walkIn.checkInDate ? addDaysISO(walkIn.checkInDate, 1) : undefined} />
+          </Field>
           <Field label="Adults">
             <NumberStepper label="adults" min={1} max={20} value={Number(walkIn.adults)}
               onChange={(n) => setWalkIn((w) => ({ ...w, adults: String(n) }))} />
