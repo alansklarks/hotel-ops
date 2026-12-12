@@ -1,15 +1,24 @@
 import { useMemo } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { api, type Reservation } from '@/lib/api';
 import { toast } from '@/store/toast';
 import { useGuests, useHotel, useRooms } from '@/hooks/useHotelData';
-import { money, nightsBetween } from '@/lib/utils';
+import { useFormDraft } from '@/hooks/useFormDraft';
+import { draftSignature } from '@/lib/drafts';
+import { dateFormatHint, money, nightsBetween } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { Input, Select } from '@/components/ui/input';
+import { Input, NumberStepper, Select, Textarea } from '@/components/ui/input';
 import { Field } from '@/components/Modal';
+import GuestPicker from '@/components/GuestPicker';
+
+/** Draft key for a reservation dialog — parents pass the same key to the
+ *  surrounding Modal so its reset button clears this form's draft. */
+export function reservationDraftKey(reservationId?: number): string {
+  return reservationId ? `reservation-edit-${reservationId}` : 'reservation-new';
+}
 
 const schema = z.object({
   guestId: z.string().min(1, 'Select a guest'),
@@ -34,11 +43,13 @@ type FormValues = z.infer<typeof schema>;
 interface Props {
   reservation?: Reservation;
   initial?: { roomId?: number; checkInDate?: string; checkOutDate?: string; guestId?: number };
+  /** Draft storage key (defaults to new/edit reservation key). */
+  draftKey?: string;
   onClose: () => void;
   onSaved?: (r: Reservation) => void;
 }
 
-export default function ReservationForm({ reservation, initial, onClose, onSaved }: Props) {
+export default function ReservationForm({ reservation, initial, draftKey, onClose, onSaved }: Props) {
   const qc = useQueryClient();
   const guests = useGuests();
   const rooms = useRooms();
@@ -63,6 +74,15 @@ export default function ReservationForm({ reservation, initial, onClose, onSaved
       status: reservation?.status ?? 'CONFIRMED',
     },
   });
+
+  // Work in progress survives an accidental close: values are drafted under
+  // a key scoped to this reservation (edit) or to the slot/context the new
+  // reservation was started from, and restored on re-open.
+  const effectiveDraftKey = draftKey ?? reservationDraftKey(reservation?.id);
+  const draftSig = reservation
+    ? draftSignature('edit', reservation.id)
+    : draftSignature('new', initial?.roomId, initial?.checkInDate, initial?.checkOutDate, initial?.guestId);
+  const { clear: clearDraftValues } = useFormDraft(form, effectiveDraftKey, draftSig);
 
   const watched = form.watch();
   const selectedRooms = useMemo(
@@ -101,6 +121,7 @@ export default function ReservationForm({ reservation, initial, onClose, onSaved
         : api.post<Reservation>('/reservations', payload);
     },
     onSuccess: (r) => {
+      clearDraftValues();
       toast.success(editing ? 'Reservation updated' : 'Reservation created');
       qc.invalidateQueries({ queryKey: ['reservations'] });
       qc.invalidateQueries({ queryKey: ['calendar-events'] });
@@ -117,10 +138,13 @@ export default function ReservationForm({ reservation, initial, onClose, onSaved
     <form onSubmit={form.handleSubmit((v) => mutation.mutate(v))} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Guest *" error={errors.guestId?.message}>
-          <Select {...register('guestId')}>
-            <option value="">Select guest…</option>
-            {guests.data?.map((g) => <option key={g.id} value={g.id}>{g.firstName} {g.lastName}{g.returningGuest ? ' ★' : ''}</option>)}
-          </Select>
+          <Controller
+            control={form.control}
+            name="guestId"
+            render={({ field }) => (
+              <GuestPicker guests={guests.data} loading={guests.isLoading} value={field.value ?? ''} onChange={field.onChange} />
+            )}
+          />
         </Field>
         <Field label="Booking source">
           <Select {...register('bookingSource')}>
@@ -132,14 +156,30 @@ export default function ReservationForm({ reservation, initial, onClose, onSaved
             <option value="OTHER">Other</option>
           </Select>
         </Field>
-        <Field label="Check-in *" error={errors.checkInDate?.message}>
+        <Field label="Check-in *" error={errors.checkInDate?.message} hint={dateFormatHint(watched.checkInDate)}>
           <Input type="date" {...register('checkInDate')} />
         </Field>
-        <Field label="Check-out *" error={errors.checkOutDate?.message}>
+        <Field label="Check-out *" error={errors.checkOutDate?.message} hint={dateFormatHint(watched.checkOutDate)}>
           <Input type="date" {...register('checkOutDate')} />
         </Field>
-        <Field label="Adults"><Input type="number" min={1} {...register('adults')} /></Field>
-        <Field label="Children"><Input type="number" min={0} {...register('children')} /></Field>
+        <Field label="Adults" error={errors.adults?.message}>
+          <Controller
+            control={form.control}
+            name="adults"
+            render={({ field }) => (
+              <NumberStepper label="adults" min={1} max={20} value={field.value} onChange={field.onChange} />
+            )}
+          />
+        </Field>
+        <Field label="Children" error={errors.children?.message}>
+          <Controller
+            control={form.control}
+            name="children"
+            render={({ field }) => (
+              <NumberStepper label="children" min={0} max={20} value={field.value} onChange={field.onChange} />
+            )}
+          />
+        </Field>
         <Field label="Rate / night (blank = room rates)">
           <Input type="number" min={0} step="0.01" placeholder={nightlyFromRooms ? String(nightlyFromRooms) : '0'} {...register('ratePerNight')} />
         </Field>
@@ -167,10 +207,12 @@ export default function ReservationForm({ reservation, initial, onClose, onSaved
         </div>
       </Field>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Special requests"><Input {...register('specialRequests')} /></Field>
-        <Field label="Internal notes"><Input {...register('internalNotes')} /></Field>
-      </div>
+      <Field label="Special requests">
+        <Textarea rows={4} placeholder="Arrival time, bedding, cot, occasion…" {...register('specialRequests')} />
+      </Field>
+      <Field label="Internal notes">
+        <Textarea rows={4} placeholder="Staff-only notes…" {...register('internalNotes')} />
+      </Field>
 
       <div className="rounded-md bg-slate-50 p-3 text-sm dark:bg-slate-800">
         <span>

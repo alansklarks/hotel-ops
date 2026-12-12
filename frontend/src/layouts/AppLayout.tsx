@@ -237,7 +237,7 @@ export default function AppLayout() {
         </main>
       </div>
 
-      <Modal open={helpOpen} title="Help & keyboard shortcuts" onClose={() => setHelpOpen(false)}>
+      <Modal open={helpOpen} title="Help & keyboard shortcuts" onClose={() => setHelpOpen(false)} hideReset>
         <dl className="space-y-2 text-sm">
           {[
             ['Ctrl+K', 'Global search (guests, rooms, reservations)'],

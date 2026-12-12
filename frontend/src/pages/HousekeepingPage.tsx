@@ -13,13 +13,14 @@ import { EmptyState, ErrorState, Field, LoadingState, Modal } from '@/components
 
 const TASK_TYPES = ['STANDARD_CLEANING', 'DEEP_CLEANING', 'ROOM_INSPECTION', 'LINEN_REPLACEMENT', 'BATHROOM_CLEANING', 'RESTOCKING', 'SPECIAL_GUEST_REQUEST'];
 const STATUSES = ['', 'PENDING', 'CLEANING', 'CLEAN', 'INSPECTED', 'REQUIRES_ATTENTION'];
+const INITIAL_FORM = { roomId: '', taskType: 'STANDARD_CLEANING', priority: 'NORMAL', assignedTo: '', notes: '' };
 
 export default function HousekeepingPage() {
   const qc = useQueryClient();
   const rooms = useRooms();
   const [status, setStatus] = useState('');
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ roomId: '', taskType: 'STANDARD_CLEANING', priority: 'NORMAL', assignedTo: '', notes: '' });
+  const [form, setForm] = useState(INITIAL_FORM);
 
   const tasks = useQuery({
     queryKey: ['housekeeping', status],
@@ -49,7 +50,7 @@ export default function HousekeepingPage() {
       assignedTo: form.assignedTo || null,
       notes: form.notes || null,
     }),
-    onSuccess: () => { toast.success('Housekeeping task created'); setOpen(false); invalidate(); },
+    onSuccess: () => { toast.success('Housekeeping task created'); setForm(INITIAL_FORM); setOpen(false); invalidate(); },
     onError: (e) => toast.error((e as Error).message),
   });
 
@@ -110,7 +111,7 @@ export default function HousekeepingPage() {
         </CardContent>
       </Card>
 
-      <Modal open={open} title="New housekeeping task" onClose={() => setOpen(false)}>
+      <Modal open={open} title="New housekeeping task" onClose={() => setOpen(false)} onReset={() => setForm(INITIAL_FORM)}>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Room">
             <Select value={form.roomId} onChange={(e) => setForm({ ...form, roomId: e.target.value })}>

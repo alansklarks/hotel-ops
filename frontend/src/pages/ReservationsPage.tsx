@@ -10,7 +10,7 @@ import { Select } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { StatusBadge } from '@/components/ui/badge';
 import { ConfirmDialog, EmptyState, ErrorState, LoadingState, Modal } from '@/components/Modal';
-import ReservationForm from '@/components/ReservationForm';
+import ReservationForm, { reservationDraftKey } from '@/components/ReservationForm';
 
 const STATUSES = ['', 'PENDING', 'CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT', 'CANCELLED', 'NO_SHOW'];
 
@@ -105,8 +105,10 @@ export default function ReservationsPage() {
         </CardContent>
       </Card>
 
-      <Modal open={createOpen} title="New reservation" onClose={() => setCreateOpen(false)} wide>
+      <Modal open={createOpen} title="New reservation" onClose={() => setCreateOpen(false)} wide draftKey={reservationDraftKey()}>
         <ReservationForm
+          key={`new|${searchParams.get('roomId') ?? ''}|${searchParams.get('checkIn') ?? ''}|${searchParams.get('checkOut') ?? ''}`}
+          draftKey={reservationDraftKey()}
           initial={{
             roomId: searchParams.get('roomId') ? Number(searchParams.get('roomId')) : undefined,
             checkInDate: searchParams.get('checkIn') ?? undefined,
@@ -115,11 +117,11 @@ export default function ReservationsPage() {
           onClose={() => setCreateOpen(false)} />
       </Modal>
 
-      <Modal open={!!editing} title={`Edit reservation #${editing?.id ?? ''}`} onClose={() => setEditing(null)} wide>
-        {editing && <ReservationForm reservation={editing} onClose={() => setEditing(null)} />}
+      <Modal open={!!editing} title={`Edit reservation #${editing?.id ?? ''}`} onClose={() => setEditing(null)} wide draftKey={reservationDraftKey(editing?.id)}>
+        {editing && <ReservationForm key={editing.id} reservation={editing} draftKey={reservationDraftKey(editing.id)} onClose={() => setEditing(null)} />}
       </Modal>
 
-      <Modal open={!!detail} title={`Reservation #${detail?.id ?? ''}`} onClose={() => setDetail(null)} wide>
+      <Modal open={!!detail} title={`Reservation #${detail?.id ?? ''}`} onClose={() => setDetail(null)} wide hideReset>
         {detail && (
           <div className="space-y-4 text-sm">
             <dl className="grid gap-2 sm:grid-cols-2">

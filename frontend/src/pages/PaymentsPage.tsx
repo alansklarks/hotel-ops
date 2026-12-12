@@ -11,6 +11,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { StatusBadge } from '@/components/ui/badge';
 import { EmptyState, ErrorState, Field, LoadingState, Modal } from '@/components/Modal';
 
+const INITIAL_PAYMENT_FORM = { reservationId: '', amount: '', method: 'CASH', type: 'PAYMENT', reference: '' };
+
 export default function PaymentsPage() {
   const qc = useQueryClient();
   const role = useAuthStore((s) => s.role);
@@ -19,7 +21,7 @@ export default function PaymentsPage() {
   const [tab, setTab] = useState<'payments' | 'invoices'>('payments');
   const [recordOpen, setRecordOpen] = useState(false);
   const [invoiceDetail, setInvoiceDetail] = useState<Invoice | null>(null);
-  const [form, setForm] = useState({ reservationId: '', amount: '', method: 'CASH', type: 'PAYMENT', reference: '' });
+  const [form, setForm] = useState(INITIAL_PAYMENT_FORM);
 
   const payments = useQuery({ queryKey: ['payments'], queryFn: () => api.get<Payment[]>('/payments') });
   const invoices = useQuery({ queryKey: ['invoices'], queryFn: () => api.get<Invoice[]>('/invoices'), enabled: tab === 'invoices' });
@@ -44,7 +46,7 @@ export default function PaymentsPage() {
       type: form.type,
       reference: form.reference || null,
     }),
-    onSuccess: () => { toast.success('Payment recorded'); setRecordOpen(false); setForm({ reservationId: '', amount: '', method: 'CASH', type: 'PAYMENT', reference: '' }); invalidate(); },
+    onSuccess: () => { toast.success('Payment recorded'); setRecordOpen(false); setForm(INITIAL_PAYMENT_FORM); invalidate(); },
     onError: (e) => toast.error((e as Error).message),
   });
 
@@ -145,7 +147,7 @@ export default function PaymentsPage() {
         </Card>
       )}
 
-      <Modal open={recordOpen} title="Record payment" onClose={() => setRecordOpen(false)}>
+      <Modal open={recordOpen} title="Record payment" onClose={() => setRecordOpen(false)} onReset={() => setForm(INITIAL_PAYMENT_FORM)}>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <Field label="Reservation">
@@ -185,7 +187,7 @@ export default function PaymentsPage() {
         </div>
       </Modal>
 
-      <Modal open={!!invoiceDetail} title={`Invoice ${invoiceDetail?.invoiceNumber ?? ''}`} onClose={() => setInvoiceDetail(null)} wide>
+      <Modal open={!!invoiceDetail} title={`Invoice ${invoiceDetail?.invoiceNumber ?? ''}`} onClose={() => setInvoiceDetail(null)} wide hideReset>
         {invoiceDetail && (
           <div className="space-y-3 text-sm">
             <p>Guest: <strong>{invoiceDetail.guestName ?? '—'}</strong> · Issued {formatDate(invoiceDetail.issuedAt)} · <StatusBadge status={invoiceDetail.status} /></p>

@@ -1,18 +1,19 @@
-import { useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api, type Guest } from '@/lib/api';
 import { toast } from '@/store/toast';
-import { formatDate, money } from '@/lib/utils';
+import { dateFormatHint, formatDate, money } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Input, Textarea } from '@/components/ui/input';
+import { useGuests } from '@/hooks/useHotelData';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge, StatusBadge } from '@/components/ui/badge';
 import { ErrorState, Field, LoadingState } from '@/components/Modal';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import type { GuestFormValues } from './GuestsPage';
+import { previousIdDocumentTypes, type GuestFormValues } from './GuestsPage';
 
 const schema = z.object({
   firstName: z.string().min(1),
@@ -43,6 +44,10 @@ export default function GuestDetailPage() {
   const history = useQuery({ queryKey: ['guest-history', id], queryFn: () => api.get<GuestHistory>(`/guests/${id}/history`) });
 
   const form = useForm<GuestFormValues>({ resolver: zodResolver(schema) });
+  const allGuests = useGuests();
+  const idDocumentTypes = useMemo(() => previousIdDocumentTypes(allGuests.data), [allGuests.data]);
+  const datalistId = useId();
+  const dateOfBirth = form.watch('dateOfBirth');
 
   const save = useMutation({
     mutationFn: (values: GuestFormValues) => api.put<Guest>(`/guests/${id}`, {
@@ -79,12 +84,17 @@ export default function GuestDetailPage() {
                 <Field label="Email"><Input type="email" defaultValue={g.email ?? ''} {...form.register('email')} /></Field>
                 <Field label="Phone"><Input defaultValue={g.phone ?? ''} {...form.register('phone')} /></Field>
                 <Field label="Country"><Input defaultValue={g.country ?? ''} {...form.register('country')} /></Field>
-                <Field label="Date of birth"><Input type="date" defaultValue={g.dateOfBirth ?? ''} {...form.register('dateOfBirth')} /></Field>
+                <Field label="Date of birth" hint={dateFormatHint(dateOfBirth ?? g.dateOfBirth)}><Input type="date" defaultValue={g.dateOfBirth ?? ''} {...form.register('dateOfBirth')} /></Field>
                 <div className="sm:col-span-2"><Field label="Address"><Input defaultValue={g.address ?? ''} {...form.register('address')} /></Field></div>
-                <Field label="ID document type"><Input defaultValue={g.idDocumentType ?? ''} {...form.register('idDocumentType')} /></Field>
+                <Field label="ID document type" hint="Pick a previous type or type a new one">
+                  <Input list={datalistId} defaultValue={g.idDocumentType ?? ''} {...form.register('idDocumentType')} />
+                  <datalist id={datalistId}>
+                    {idDocumentTypes.map((t) => <option key={t} value={t} />)}
+                  </datalist>
+                </Field>
                 <Field label="ID document number"><Input defaultValue={g.idDocumentNumber ?? ''} {...form.register('idDocumentNumber')} /></Field>
-                <div className="sm:col-span-2"><Field label="Preferences"><Input defaultValue={g.preferences ?? ''} {...form.register('preferences')} /></Field></div>
-                <div className="sm:col-span-2"><Field label="Internal notes"><Input defaultValue={g.notes ?? ''} {...form.register('notes')} /></Field></div>
+                <div className="sm:col-span-2"><Field label="Preferences"><Textarea rows={4} defaultValue={g.preferences ?? ''} {...form.register('preferences')} /></Field></div>
+                <div className="sm:col-span-2"><Field label="Internal notes"><Textarea rows={4} defaultValue={g.notes ?? ''} {...form.register('notes')} /></Field></div>
               </div>
               <Button type="submit" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save changes'}</Button>
             </form>

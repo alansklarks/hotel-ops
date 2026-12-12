@@ -18,6 +18,10 @@ const ROLES = ['ADMIN', 'MANAGER', 'RECEPTIONIST', 'HOUSEKEEPING', 'MAINTENANCE'
 
 export default function SettingsPage() {
   const role = useAuthStore((s) => s.role);
+  // Hoisted to the top level: calling this hook inside the conditional JSX
+  // below changed the hook count when switching tabs and crashed the page
+  // to a blank screen ("Rendered more hooks than during the previous render").
+  const currentUsername = useAuthStore((s) => s.username);
   const canAdmin = role === 'ADMIN' || role === 'MANAGER';
   const [tab, setTab] = useState<Tab>('Hotel');
   return (
@@ -36,7 +40,7 @@ export default function SettingsPage() {
       </div>
       {tab === 'Hotel' && <HotelTab canEdit={canAdmin} />}
       {tab === 'Inventory' && <InventoryTab canEdit={canAdmin} />}
-      {tab === 'Users & Employees' && <UsersTab isAdmin={role === 'ADMIN'} canManageEmployees={canAdmin} currentUsername={useAuthStore((s) => s.username)} />}
+      {tab === 'Users & Employees' && <UsersTab isAdmin={role === 'ADMIN'} canManageEmployees={canAdmin} currentUsername={currentUsername} />}
       {tab === 'System & Backup' && <SystemTab isAdmin={role === 'ADMIN'} />}
       {tab === 'Audit Log' && (canAdmin ? <AuditTab /> : <ErrorState message="Audit log is available to Administrators and Managers." />)}
     </div>

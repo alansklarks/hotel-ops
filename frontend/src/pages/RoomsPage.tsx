@@ -9,6 +9,7 @@ import { api, type Room } from '@/lib/api';
 import { useAuthStore } from '@/store/auth';
 import { toast } from '@/store/toast';
 import { useFloors, useRoomTypes, useRooms } from '@/hooks/useHotelData';
+import { useFormDraft } from '@/hooks/useFormDraft';
 import { money } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input, Label, Select } from '@/components/ui/input';
@@ -49,13 +50,14 @@ export default function RoomsPage() {
   const query = useRooms(params.toString() ? `?${params}` : '');
 
   const form = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: { maxOccupancy: 2, baseRate: 0 } });
+  const { clear: clearRoomDraft } = useFormDraft(form, 'room-new', 'new');
   const create = useMutation({
     mutationFn: (values: FormValues) => api.post<Room>('/rooms', {
       ...values,
       floorId: values.floorId ? Number(values.floorId) : null,
       roomTypeId: values.roomTypeId ? Number(values.roomTypeId) : null,
     }),
-    onSuccess: () => { toast.success('Room created'); setOpen(false); form.reset(); qc.invalidateQueries({ queryKey: ['rooms'] }); },
+    onSuccess: () => { toast.success('Room created'); clearRoomDraft(); setOpen(false); form.reset({ maxOccupancy: 2, baseRate: 0 }); qc.invalidateQueries({ queryKey: ['rooms'] }); },
     onError: (e) => toast.error((e as Error).message),
   });
 
@@ -109,7 +111,7 @@ export default function RoomsPage() {
         ))}
       </div>
 
-      <Modal open={open} title="Create room" onClose={() => setOpen(false)} wide>
+      <Modal open={open} title="Create room" onClose={() => setOpen(false)} wide draftKey="room-new" onReset={() => form.reset({ maxOccupancy: 2, baseRate: 0 })}>
         <form onSubmit={form.handleSubmit((v) => create.mutate(v))} className="grid gap-4 sm:grid-cols-2">
           <Field label="Room number *" error={form.formState.errors.roomNumber?.message}>
             <Input {...form.register('roomNumber')} placeholder="101" />

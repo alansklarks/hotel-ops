@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/input';
 import { StatusBadge } from '@/components/ui/badge';
 import { ConfirmDialog, ErrorState, LoadingState, Modal } from '@/components/Modal';
-import ReservationForm from '@/components/ReservationForm';
+import ReservationForm, { reservationDraftKey } from '@/components/ReservationForm';
 
 interface CalResource { id: string; title: string; roomId?: number | null }
 interface CalEvent {
@@ -197,16 +197,18 @@ export default function CalendarPage() {
       </div>
       <p className="text-xs text-slate-400">Click an empty slot to create a reservation · Blue = reservation · Green = in-house stay · Grey = room block · Red = maintenance. Drag/resize is re-validated by the backend and reverted on conflict.</p>
 
-      <Modal open={!!createInitial} title="New reservation" onClose={() => setCreateInitial(null)} wide>
+      <Modal open={!!createInitial} title="New reservation" onClose={() => setCreateInitial(null)} wide draftKey={reservationDraftKey()}>
         {createInitial && (
           <ReservationForm
+            key={`${createInitial.roomId ?? ''}|${createInitial.checkInDate ?? ''}|${createInitial.checkOutDate ?? ''}`}
+            draftKey={reservationDraftKey()}
             initial={createInitial}
             onClose={() => setCreateInitial(null)}
             onSaved={() => invalidate()} />
         )}
       </Modal>
 
-      <Modal open={selectedReservationId != null && !editing} title={`Reservation #${selectedReservationId ?? ''}`} onClose={() => setSelectedReservationId(null)} wide>
+      <Modal open={selectedReservationId != null && !editing} title={`Reservation #${selectedReservationId ?? ''}`} onClose={() => setSelectedReservationId(null)} wide hideReset>
         {reservationDetail.data ? (
           <div className="space-y-4 text-sm">
             <dl className="grid gap-2 sm:grid-cols-2">
@@ -230,9 +232,9 @@ export default function CalendarPage() {
         ) : <LoadingState />}
       </Modal>
 
-      <Modal open={editing && !!reservationDetail.data} title="Edit reservation" onClose={() => setEditing(false)} wide>
+      <Modal open={editing && !!reservationDetail.data} title="Edit reservation" onClose={() => setEditing(false)} wide draftKey={reservationDraftKey(selectedReservationId ?? undefined)}>
         {reservationDetail.data && (
-          <ReservationForm reservation={reservationDetail.data} onClose={() => setEditing(false)} onSaved={() => invalidate()} />
+          <ReservationForm key={reservationDetail.data.id} reservation={reservationDetail.data} draftKey={reservationDraftKey(reservationDetail.data.id)} onClose={() => setEditing(false)} onSaved={() => invalidate()} />
         )}
       </Modal>
 

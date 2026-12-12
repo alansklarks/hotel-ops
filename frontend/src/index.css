@@ -12,8 +12,38 @@ body { @apply bg-slate-100 text-slate-900 antialiased dark:bg-slate-950 dark:tex
 /* FullCalendar sizing inside the desktop WebView */
 .fc { font-size: 13px; }
 .fc-theme-standard .fc-scrollgrid { border-color: rgb(226 232 240); }
-.dark .fc-theme-standard .fc-scrollgrid { border-color: rgb(30 41 59); }
 .fc-event { cursor: pointer; border-radius: 6px; padding: 1px 4px; }
+
+/* FullCalendar dark mode. FullCalendar paints table borders and shaded
+   heading/resource cells from CSS variables (--fc-border-color,
+   --fc-neutral-bg-color), so redefining them under .dark is what fixes the
+   light borders and light table headings that survived dark mode. */
+.dark .fc {
+  --fc-border-color: rgb(30 41 59);
+  --fc-neutral-bg-color: rgb(15 23 42);
+  --fc-neutral-text-color: rgb(148 163 184);
+  --fc-page-bg-color: rgb(15 23 42);
+  --fc-today-bg-color: rgb(37 99 235 / 0.12);
+  --fc-highlight-color: rgb(37 99 235 / 0.25);
+  --fc-non-business-color: rgb(148 163 184 / 0.12);
+  --fc-more-link-bg-color: rgb(30 41 59);
+  color: rgb(226 232 240);
+}
+.dark .fc-theme-standard td,
+.dark .fc-theme-standard th { border-color: rgb(30 41 59); }
+.dark .fc-theme-standard .fc-scrollgrid { border-color: rgb(30 41 59); }
+.dark .fc .fc-cell-shaded,
+.dark .fc .fc-resource-timeline .fc-resource-group,
+.dark .fc .fc-scrollgrid-section-header th,
+.dark .fc .fc-col-header-cell { background-color: rgb(15 23 42); }
+.dark .fc .fc-col-header-cell-cushion,
+.dark .fc .fc-timeline-slot-cushion,
+.dark .fc .fc-datagrid-cell-cushion { color: rgb(203 213 225); }
+.dark .fc .fc-daygrid-day-number { color: rgb(226 232 240); }
+.dark .fc .fc-toolbar-title { color: rgb(241 245 249); }
+.dark .fc-theme-standard .fc-popover { background-color: rgb(15 23 42); border-color: rgb(30 41 59); }
+.dark .fc .fc-list-day-cushion,
+.dark .fc-theme-standard .fc-list thead th { background-color: rgb(15 23 42); color: rgb(226 232 240); }
 
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: rgb(148 163 184 / .5); border-radius: 8px; }

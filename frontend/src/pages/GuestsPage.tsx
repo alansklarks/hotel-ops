@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -10,7 +10,9 @@ import { toast } from '@/store/toast';
 import { useGuests } from '@/hooks/useHotelData';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
+import { Input, Textarea } from '@/components/ui/input';
+import { useFormDraft } from '@/hooks/useFormDraft';
+import { dateFormatHint } from '@/lib/utils';
 import { Card, CardContent } from '@/components/ui/card';
 import { EmptyState, ErrorState, Field, LoadingState, Modal } from '@/components/Modal';
 
@@ -29,8 +31,36 @@ const schema = z.object({
 });
 export type GuestFormValues = z.infer<typeof schema>;
 
-export function GuestFormFields({ form }: { form: ReturnType<typeof useForm<GuestFormValues>> }) {
+export const COMMON_ID_DOCUMENT_TYPES = ['Passport', 'National ID', 'Driving Licence', 'Residence Permit', 'Birth Certificate', 'Other'];
+
+/** Document types entered for previous guests (plus common defaults) — used
+ *  to populate the ID document type dropdown/datalist. */
+export function previousIdDocumentTypes(guests?: Guest[] | null): string[] {
+  const seen = new Set<string>();
+  const types: string[] = [];
+  for (const g of guests ?? []) {
+    const t = g.idDocumentType?.trim();
+    if (t && !seen.has(t.toLowerCase())) {
+      seen.add(t.toLowerCase());
+      types.push(t);
+    }
+  }
+  for (const t of COMMON_ID_DOCUMENT_TYPES) {
+    if (!seen.has(t.toLowerCase())) {
+      seen.add(t.toLowerCase());
+      types.push(t);
+    }
+  }
+  return types;
+}
+
+export function GuestFormFields({ form, idDocumentTypes }: {
+  form: ReturnType<typeof useForm<GuestFormValues>>;
+  idDocumentTypes?: string[];
+}) {
   const { register } = form;
+  const datalistId = useId();
+  const dateOfBirth = form.watch('dateOfBirth');
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <Field label="First name *"><Input {...register('firstName')} /></Field>
@@ -38,12 +68,25 @@ export function GuestFormFields({ form }: { form: ReturnType<typeof useForm<Gues
       <Field label="Email"><Input type="email" {...register('email')} /></Field>
       <Field label="Phone"><Input {...register('phone')} /></Field>
       <Field label="Country"><Input {...register('country')} /></Field>
-      <Field label="Date of birth"><Input type="date" {...register('dateOfBirth')} /></Field>
+      <Field label="Date of birth" hint={dateFormatHint(dateOfBirth)}><Input type="date" {...register('dateOfBirth')} /></Field>
       <div className="sm:col-span-2"><Field label="Address"><Input {...register('address')} /></Field></div>
-      <Field label="ID document type"><Input {...register('idDocumentType')} placeholder="Passport" /></Field>
+      <Field label="ID document type" hint="Pick a previous type or type a new one">
+        <Input list={datalistId} {...register('idDocumentType')} placeholder="Passport" />
+        <datalist id={datalistId}>
+          {(idDocumentTypes ?? COMMON_ID_DOCUMENT_TYPES).map((t) => <option key={t} value={t} />)}
+        </datalist>
+      </Field>
       <Field label="ID document number"><Input {...register('idDocumentNumber')} /></Field>
-      <div className="sm:col-span-2"><Field label="Preferences"><Input {...register('preferences')} placeholder="High floor, quiet room…" /></Field></div>
-      <div className="sm:col-span-2"><Field label="Internal notes"><Input {...register('notes')} /></Field></div>
+      <div className="sm:col-span-2">
+        <Field label="Preferences">
+          <Textarea rows={4} {...register('preferences')} placeholder="High floor, quiet room, dietary requests…" />
+        </Field>
+      </div>
+      <div className="sm:col-span-2">
+        <Field label="Internal notes">
+          <Textarea rows={4} {...register('notes')} placeholder="Staff-only notes…" />
+        </Field>
+      </div>
     </div>
   );
 }
@@ -54,7 +97,10 @@ export default function GuestsPage() {
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
   const guests = useGuests(q.trim());
+  const allGuests = useGuests();
+  const idDocumentTypes = useMemo(() => previousIdDocumentTypes(allGuests.data), [allGuests.data]);
   const form = useForm<GuestFormValues>({ resolver: zodResolver(schema) });
+  const { clear: clearGuestDraft } = useFormDraft(form, 'guest-new', 'new');
 
   const create = useMutation({
     mutationFn: (values: GuestFormValues) => api.post<Guest>('/guests', {
@@ -62,7 +108,7 @@ export default function GuestsPage() {
       email: values.email || null,
       dateOfBirth: values.dateOfBirth || null,
     }),
-    onSuccess: () => { toast.success('Guest registered'); setOpen(false); form.reset(); qc.invalidateQueries({ queryKey: ['guests'] }); },
+    onSuccess: () => { toast.success('Guest registered'); clearGuestDraft(); setOpen(false); form.reset(); qc.invalidateQueries({ queryKey: ['guests'] }); },
     onError: (e) => toast.error((e as Error).message),
   });
 
@@ -107,9 +153,9 @@ export default function GuestsPage() {
         </CardContent>
       </Card>
 
-      <Modal open={open} title="Register guest" onClose={() => setOpen(false)} wide>
+      <Modal open={open} title="Register guest" onClose={() => setOpen(false)} wide draftKey="guest-new" onReset={() => form.reset()}>
         <form onSubmit={form.handleSubmit((v) => create.mutate(v))} className="space-y-4">
-          <GuestFormFields form={form} />
+          <GuestFormFields form={form} idDocumentTypes={idDocumentTypes} />
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
             <Button type="submit" disabled={create.isPending}>{create.isPending ? 'Saving…' : 'Register guest'}</Button>

@@ -4,9 +4,10 @@ import { useSearchParams } from 'react-router-dom';
 import { api, type Reservation, type Stay } from '@/lib/api';
 import { toast } from '@/store/toast';
 import { useGuests, useRooms } from '@/hooks/useHotelData';
-import { formatDate, formatDateTime, money, todayISO } from '@/lib/utils';
+import { dateFormatHint, formatDate, formatDateTime, money, todayISO } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { Input, Select } from '@/components/ui/input';
+import { Input, NumberStepper, Select } from '@/components/ui/input';
+import GuestPicker from '@/components/GuestPicker';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { StatusBadge } from '@/components/ui/badge';
 import { EmptyState, ErrorState, Field, LoadingState, Modal } from '@/components/Modal';
@@ -28,7 +29,8 @@ export default function FrontDeskPage() {
   const [finalPayment, setFinalPayment] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('CASH');
   const [walkInOpen, setWalkInOpen] = useState(false);
-  const [walkIn, setWalkIn] = useState({ guestId: '', roomId: '', checkInDate: todayISO(), checkOutDate: todayISO(1), adults: '1', children: '0' });
+  const defaultWalkIn = () => ({ guestId: '', roomId: '', checkInDate: todayISO(), checkOutDate: todayISO(1), adults: '1', children: '0' });
+  const [walkIn, setWalkIn] = useState(defaultWalkIn);
 
   const guests = useGuests();
   const rooms = useRooms();
@@ -85,7 +87,7 @@ export default function FrontDeskPage() {
       adults: Number(walkIn.adults),
       children: Number(walkIn.children),
     }),
-    onSuccess: (stay) => { toast.success(`Walk-in checked in — Room ${stay.roomNumber}`); setWalkInOpen(false); invalidate(); },
+    onSuccess: (stay) => { toast.success(`Walk-in checked in — Room ${stay.roomNumber}`); setWalkIn(defaultWalkIn()); setWalkInOpen(false); invalidate(); },
     onError: (e) => toast.error((e as Error).message),
   });
 
@@ -161,7 +163,8 @@ export default function FrontDeskPage() {
         </Card>
       )}
 
-      <Modal open={!!checkoutStay} title={`Check out ${checkoutStay?.guestName ?? ''} — Room ${checkoutStay?.roomNumber ?? ''}`} onClose={() => setCheckoutStayId(null)}>
+      <Modal open={!!checkoutStay} title={`Check out ${checkoutStay?.guestName ?? ''} — Room ${checkoutStay?.roomNumber ?? ''}`} onClose={() => setCheckoutStayId(null)}
+        onReset={() => { setExtraCharges(''); setExtraDescription(''); setFinalPayment(''); setPaymentMethod('CASH'); }}>
         <div className="space-y-4">
           <p className="text-sm text-slate-500">Additional charges and a final payment can be recorded. An invoice is generated and a housekeeping task is created automatically.</p>
           <Field label="Additional charges (minibar, damage…)"><Input type="number" min={0} step="0.01" value={extraCharges} onChange={(e) => setExtraCharges(e.target.value)} /></Field>
@@ -183,24 +186,28 @@ export default function FrontDeskPage() {
         </div>
       </Modal>
 
-      <Modal open={walkInOpen} title="Walk-in guest" onClose={() => setWalkInOpen(false)}>
+      <Modal open={walkInOpen} title="Walk-in guest" onClose={() => setWalkInOpen(false)} onReset={() => setWalkIn(defaultWalkIn())}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Guest">
-            <Select value={walkIn.guestId} onChange={(e) => setWalkIn({ ...walkIn, guestId: e.target.value })}>
-              <option value="">Select guest…</option>
-              {guests.data?.map((g) => <option key={g.id} value={g.id}>{g.firstName} {g.lastName}</option>)}
-            </Select>
+          <Field label="Guest *">
+            <GuestPicker guests={guests.data} loading={guests.isLoading} value={walkIn.guestId}
+              onChange={(guestId) => setWalkIn((w) => ({ ...w, guestId }))} />
           </Field>
-          <Field label="Room">
+          <Field label="Room *">
             <Select value={walkIn.roomId} onChange={(e) => setWalkIn({ ...walkIn, roomId: e.target.value })}>
               <option value="">Select room…</option>
               {rooms.data?.map((r) => <option key={r.id} value={r.id}>Room {r.roomNumber} — {r.status.replace(/_/g, ' ')}</option>)}
             </Select>
           </Field>
-          <Field label="Check-in"><Input type="date" value={walkIn.checkInDate} onChange={(e) => setWalkIn({ ...walkIn, checkInDate: e.target.value })} /></Field>
-          <Field label="Check-out"><Input type="date" value={walkIn.checkOutDate} onChange={(e) => setWalkIn({ ...walkIn, checkOutDate: e.target.value })} /></Field>
-          <Field label="Adults"><Input type="number" min={1} value={walkIn.adults} onChange={(e) => setWalkIn({ ...walkIn, adults: e.target.value })} /></Field>
-          <Field label="Children"><Input type="number" min={0} value={walkIn.children} onChange={(e) => setWalkIn({ ...walkIn, children: e.target.value })} /></Field>
+          <Field label="Check-in" hint={dateFormatHint(walkIn.checkInDate)}><Input type="date" value={walkIn.checkInDate} onChange={(e) => setWalkIn({ ...walkIn, checkInDate: e.target.value })} /></Field>
+          <Field label="Check-out" hint={dateFormatHint(walkIn.checkOutDate)}><Input type="date" value={walkIn.checkOutDate} onChange={(e) => setWalkIn({ ...walkIn, checkOutDate: e.target.value })} /></Field>
+          <Field label="Adults">
+            <NumberStepper label="adults" min={1} max={20} value={Number(walkIn.adults)}
+              onChange={(n) => setWalkIn((w) => ({ ...w, adults: String(n) }))} />
+          </Field>
+          <Field label="Children">
+            <NumberStepper label="children" min={0} max={20} value={Number(walkIn.children)}
+              onChange={(n) => setWalkIn((w) => ({ ...w, children: String(n) }))} />
+          </Field>
         </div>
         <div className="mt-4 flex justify-end gap-2">
           <Button variant="outline" onClick={() => setWalkInOpen(false)}>Cancel</Button>

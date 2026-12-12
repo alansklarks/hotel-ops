@@ -11,6 +11,13 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { StatusBadge } from '@/components/ui/badge';
 import { EmptyState, ErrorState, Field, LoadingState, Modal } from '@/components/Modal';
 
+function initialForm() {
+  return {
+    roomId: '', title: '', description: '', priority: 'NORMAL', assignedTo: '', cost: '',
+    blockRoom: true, outOfService: false, blockFrom: todayISO(), blockTo: todayISO(3),
+  };
+}
+
 const NEXT_STATUS: Record<string, string> = {
   OPEN: 'ASSIGNED', ASSIGNED: 'IN_PROGRESS', IN_PROGRESS: 'WAITING_FOR_PARTS', WAITING_FOR_PARTS: 'COMPLETED',
 };
@@ -19,10 +26,7 @@ export default function MaintenancePage() {
   const qc = useQueryClient();
   const rooms = useRooms();
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({
-    roomId: '', title: '', description: '', priority: 'NORMAL', assignedTo: '', cost: '',
-    blockRoom: true, outOfService: false, blockFrom: todayISO(), blockTo: todayISO(3),
-  });
+  const [form, setForm] = useState(initialForm);
   const [costDraft, setCostDraft] = useState<Record<number, string>>({});
 
   const tasks = useQuery({ queryKey: ['maintenance'], queryFn: () => api.get<MaintenanceTask[]>('/maintenance/tasks') });
@@ -49,7 +53,7 @@ export default function MaintenancePage() {
       blockFrom: form.blockFrom,
       blockTo: form.blockTo,
     }),
-    onSuccess: () => { toast.success('Maintenance task created' + (form.blockRoom ? ' — room blocked from reservations' : '')); setOpen(false); invalidate(); },
+    onSuccess: () => { toast.success('Maintenance task created' + (form.blockRoom ? ' — room blocked from reservations' : '')); setForm(initialForm()); setOpen(false); invalidate(); },
     onError: (e) => toast.error((e as Error).message),
   });
 
@@ -123,7 +127,7 @@ export default function MaintenancePage() {
         </Card>
       )}
 
-      <Modal open={open} title="New maintenance request" onClose={() => setOpen(false)} wide>
+      <Modal open={open} title="New maintenance request" onClose={() => setOpen(false)} wide onReset={() => setForm(initialForm())}>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Title *"><Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Leaking faucet" /></Field>
           <Field label="Room (optional)">

@@ -16,8 +16,17 @@ export function money(value: number | string | null | undefined, currency = 'USD
 
 export function formatDate(value?: string | null): string {
   if (!value) return '—';
-  const d = new Date(value);
+  // Date-only strings (YYYY-MM-DD) must be read as that calendar date, not
+  // as UTC midnight — otherwise timezones west of UTC show the previous day.
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  const d = dateOnly ? new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3])) : new Date(value);
   return Number.isNaN(d.getTime()) ? value : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+/** Hint shown below a date input: the expected display format, plus the
+ *  currently selected date formatted readably (e.g. "12 Dec 2026"). */
+export function dateFormatHint(value?: string | null): string {
+  return value ? `Format: DD/MM/YYYY · Selected: ${formatDate(value)}` : 'Format: DD/MM/YYYY';
 }
 
 export function formatDateTime(value?: string | null): string {
@@ -29,7 +38,9 @@ export function formatDateTime(value?: string | null): string {
 export function todayISO(offsetDays = 0): string {
   const d = new Date();
   d.setDate(d.getDate() + offsetDays);
-  return d.toISOString().slice(0, 10);
+  // Local calendar date (toISOString is UTC and can be a day ahead/behind).
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 export function nightsBetween(checkIn: string, checkOut: string): number {
