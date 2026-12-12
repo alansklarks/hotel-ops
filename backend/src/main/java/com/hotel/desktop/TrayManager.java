@@ -52,6 +52,11 @@ public class TrayManager {
             trayIcon.setImageAutoSize(true);
             trayIcon.addActionListener(e -> Platform.runLater(() -> actions.openRoute("/dashboard")));
             SystemTray.getSystemTray().add(trayIcon);
+            // Remove the tray icon on JVM shutdown (SIGTERM, logout, orderly
+            // exit). Without this the icon is left orphaned in the panel —
+            // present but with a dead menu — when the app exits any way
+            // other than via the tray's Exit item.
+            Runtime.getRuntime().addShutdownHook(new Thread(this::removeQuietly, "tray-cleanup"));
             return true;
         } catch (Exception e) {
             System.err.println("Could not install system tray: " + e.getMessage());
@@ -75,9 +80,19 @@ public class TrayManager {
     }
 
     public void remove() {
-        if (trayIcon != null && SystemTray.isSupported()) {
-            SystemTray.getSystemTray().remove(trayIcon);
+        removeQuietly();
+    }
+
+    private synchronized void removeQuietly() {
+        if (trayIcon != null) {
+            TrayIcon icon = trayIcon;
             trayIcon = null;
+            try {
+                if (SystemTray.isSupported()) SystemTray.getSystemTray().remove(icon);
+            } catch (Throwable ignored) {
+                // AWT may already be tearing down during JVM shutdown; the
+                // shell reclaims the icon when the process finally exits.
+            }
         }
     }
 

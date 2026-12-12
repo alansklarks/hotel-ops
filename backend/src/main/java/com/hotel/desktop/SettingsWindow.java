@@ -155,13 +155,8 @@ public class SettingsWindow {
     }
 
     private void openInBackground(Path dir) {
-        String detail = null;
-        try {
-            if (trySystemOpener(dir)) return;
-        } catch (Throwable e) {
-            if (e instanceof InterruptedException) Thread.currentThread().interrupt();
-            detail = e.getMessage();
-        }
+        String detail = trySystemOpeners(dir);
+        if (detail == null) return;
         try {
             if (Desktop.isDesktopSupported()) {
                 Desktop.getDesktop().open(dir.toFile());
@@ -173,18 +168,69 @@ public class SettingsWindow {
         showOpenError(dir, detail);
     }
 
-    private boolean trySystemOpener(Path dir) throws IOException, InterruptedException {
-        Process process = new ProcessBuilder(openerCommand(System.getProperty("os.name", ""), dir))
-                .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-                .redirectError(ProcessBuilder.Redirect.DISCARD)
-                .start();
-        if (isWindows(System.getProperty("os.name", ""))) {
-            // explorer.exe exits with code 1 even when it succeeds; don't wait on it.
-            return true;
+    /**
+     * Tries each platform opener in turn. Returns {@code null} on success, or
+     * an error detail string when every opener failed.
+     *
+     * On Ubuntu/GNOME the opener must inherit a session-bus address: without
+     * {@code DBUS_SESSION_BUS_ADDRESS}, {@code gio open} direct-launches
+     * Nautilus with no startup-notification token and Mutter iconifies the
+     * new window behind the (maximized) app window — it looks like nothing
+     * happened. {@link #enrichSessionEnv} derives the bus address from
+     * {@code XDG_RUNTIME_DIR} when the launch environment didn't carry one.
+     */
+    private String trySystemOpeners(Path dir) {
+        String osName = System.getProperty("os.name", "");
+        String lastError = null;
+        for (List<String> command : openerCommands(osName, dir)) {
+            try {
+                ProcessBuilder pb = new ProcessBuilder(command);
+                pb.redirectErrorStream(true);
+                enrichSessionEnv(pb.environment());
+                Process process = pb.start();
+                if (isWindows(osName)) {
+                    // explorer.exe exits with code 1 even when it succeeds; don't wait on it.
+                    return null;
+                }
+                boolean finished = process.waitFor(5, TimeUnit.SECONDS);
+                // Not finished after 5s = the opener is waiting on the file manager it launched.
+                if (!finished || process.exitValue() == 0) return null;
+                String outputLine = firstLine(process);
+                lastError = outputLine != null ? outputLine
+                        : command.get(0) + " exited with code " + process.exitValue();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return e.getMessage();
+            } catch (Throwable e) {
+                // Opener binary missing etc. — try the next candidate.
+                lastError = e.getMessage();
+            }
         }
-        boolean finished = process.waitFor(5, TimeUnit.SECONDS);
-        // Not finished after 5s = the opener is waiting on the file manager it launched.
-        return !finished || process.exitValue() == 0;
+        return lastError;
+    }
+
+    private static String firstLine(Process process) {
+        try {
+            String out = new String(process.getInputStream().readAllBytes()).strip();
+            return out.isEmpty() ? null : out.lines().findFirst().orElse(null);
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    /**
+     * Sets {@code DBUS_SESSION_BUS_ADDRESS} from {@code XDG_RUNTIME_DIR/bus}
+     * when unset (common when launched from a terminal whose environment
+     * lacks the session variables, or via jpackage). No-op otherwise.
+     */
+    static void enrichSessionEnv(java.util.Map<String, String> env) {
+        if (env.containsKey("DBUS_SESSION_BUS_ADDRESS")) return;
+        String runtimeDir = env.get("XDG_RUNTIME_DIR");
+        if (runtimeDir == null || runtimeDir.isBlank()) return;
+        Path bus = Path.of(runtimeDir, "bus");
+        if (Files.exists(bus)) {
+            env.put("DBUS_SESSION_BUS_ADDRESS", "unix:path=" + bus);
+        }
     }
 
     private void showOpenError(Path dir, String detail) {
@@ -199,11 +245,22 @@ public class SettingsWindow {
         return osName.toLowerCase(Locale.ROOT).contains("win");
     }
 
-    /** Platform file-manager opener command for a directory (kept package-visible for tests). */
-    static List<String> openerCommand(String osName, Path dir) {
+    /**
+     * Platform file-manager opener commands for a directory, in preference
+     * order (kept package-visible for tests). On Linux, {@code gio open}
+     * first: it D-Bus-activates the desktop's file manager with a startup
+     * token so the window is presented and raised (GNOME/Mutter iconifies
+     * directly-launched windows behind the app otherwise); {@code xdg-open}
+     * and a direct {@code nautilus} launch are fallbacks for non-GNOME desktops.
+     */
+    static List<List<String>> openerCommands(String osName, Path dir) {
         String os = osName.toLowerCase(Locale.ROOT);
-        if (os.contains("win")) return List.of("explorer.exe", dir.toString());
-        if (os.contains("mac")) return List.of("open", dir.toString());
-        return List.of("xdg-open", dir.toString());
+        String path = dir.toString();
+        if (os.contains("win")) return List.of(List.of("explorer.exe", path));
+        if (os.contains("mac")) return List.of(List.of("open", path));
+        return List.of(
+                List.of("gio", "open", path),
+                List.of("xdg-open", path),
+                List.of("nautilus", path));
     }
 }

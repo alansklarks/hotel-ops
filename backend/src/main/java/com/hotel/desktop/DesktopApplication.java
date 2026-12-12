@@ -40,6 +40,14 @@ public class DesktopApplication extends Application {
     private volatile boolean serverReady = false;
 
     public static void main(String[] args) {
+        // Never let an uncaught exception on any thread (e.g. the JavaFX
+        // Application Thread) silently kill/freeze the desktop shell: log it
+        // and keep the tray/window alive. The tray icon becoming an orphan
+        // with a dead menu after a crash is the symptom this prevents.
+        Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
+            System.err.println("Uncaught exception in thread " + t.getName() + ": " + e);
+            e.printStackTrace();
+        });
         if (args.length > 0 && "--server-only".equals(args[0])) {
             HotelApplication.main(new String[0]);
             return;
@@ -185,6 +193,7 @@ public class DesktopApplication extends Application {
     @Override
     public void stop() {
         persistWindow();
+        tray.remove();
     }
 
     /** Ensures OS data directories exist and points Spring at them before startup. */
