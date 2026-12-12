@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
+import { DEFAULT_STARTUP_PAGE, resolveStartupPage } from '@/lib/routes';
 
 /**
  * Storage for the persisted auth store that can never break login.
@@ -24,7 +25,9 @@ function browserLocalStorage(): Storage | null {
   }
 }
 
-const safeStorage: StateStorage = {
+/** Exported so other persisted stores (e.g. UI prefs) get the same
+ *  null/throwing-localStorage protection in the JavaFX WebView. */
+export const safeStorage: StateStorage = {
   getItem(name) {
     try {
       const value = browserLocalStorage()?.getItem(name);
@@ -60,9 +63,12 @@ interface AuthState {
   role: string | null;
   displayName: string | null;
   theme: Theme;
-  setSession: (s: { token: string; username: string; role: string; displayName?: string }) => void;
+  /** Per-user landing page after login (server-side account setting). */
+  startupPage: string;
+  setSession: (s: { token: string; username: string; role: string; displayName?: string; startupPage?: string }) => void;
   clear: () => void;
   setTheme: (t: Theme) => void;
+  setStartupPage: (page: string) => void;
 }
 
 export const useAuthStore = create<AuthState>()(
@@ -73,9 +79,18 @@ export const useAuthStore = create<AuthState>()(
       role: null,
       displayName: null,
       theme: 'system',
-      setSession: (s) => set({ token: s.token, username: s.username, role: s.role, displayName: s.displayName ?? s.username }),
-      clear: () => set({ token: null, username: null, role: null, displayName: null }),
+      startupPage: DEFAULT_STARTUP_PAGE,
+      setSession: (s) => set({
+        token: s.token, username: s.username, role: s.role,
+        displayName: s.displayName ?? s.username,
+        startupPage: resolveStartupPage(s.startupPage),
+      }),
+      // Theme/sidebar prefs intentionally survive sign-out (device-level);
+      // the startup page is account-specific, so never carry it over to
+      // the next user of this device before their login response arrives.
+      clear: () => set({ token: null, username: null, role: null, displayName: null, startupPage: DEFAULT_STARTUP_PAGE }),
       setTheme: (theme) => set({ theme }),
+      setStartupPage: (startupPage) => set({ startupPage: resolveStartupPage(startupPage) }),
     }),
     { name: 'hotel-auth', storage: createJSONStorage(() => safeStorage) },
   ),

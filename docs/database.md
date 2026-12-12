@@ -38,7 +38,9 @@ suited to a single-process desktop app with occasional concurrent requests.
 
 ## Migrations
 
-Add `V2__*.sql`, `V3__*.sql`, … under `backend/src/main/resources/db/migration/`.
+Add `V3__*.sql`, `V4__*.sql`, … under `backend/src/main/resources/db/migration/`
+(`V2__user_startup_page.sql` added `users.startup_page`, the per-user landing
+page after login, default `/dashboard`).
 Never edit an applied migration. The schema is deliberately portable
 (no SQLite-only types beyond affinity) so a future PostgreSQL server mode only
 needs dialect/migration changes, not business-logic rewrites.

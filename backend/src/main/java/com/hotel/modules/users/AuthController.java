@@ -39,7 +39,22 @@ public class AuthController {
         audit.log("LOGIN", "User", user.getId(), user.getUsername());
         return Map.of("token", token, "username", user.getUsername(),
                 "displayName", user.getDisplayName() == null ? user.getUsername() : user.getDisplayName(),
-                "role", user.getRole().name());
+                "role", user.getRole().name(),
+                "startupPage", StartupPages.resolve(user.getStartupPage()));
+    }
+
+    public record PreferencesRequest(String startupPage) {}
+
+    /** Updates the signed-in user's own preferences (any role). */
+    @PutMapping("/me/preferences")
+    public Map<String, Object> updatePreferences(@Valid @RequestBody PreferencesRequest req) {
+        AppUser user = users.findByUsername(currentUser.username())
+                .orElseThrow(() -> ApiException.notFound("User", currentUser.username()));
+        user.setStartupPage(StartupPages.validate(req.startupPage()));
+        users.save(user);
+        audit.log("PREFERENCES_UPDATED", "User", user.getId(),
+                user.getUsername() + " startupPage=" + user.getStartupPage());
+        return Map.of("startupPage", user.getStartupPage());
     }
 
     @PostMapping("/logout")
@@ -55,6 +70,7 @@ public class AuthController {
         return Map.of("id", user.getId(), "username", user.getUsername(),
                 "displayName", user.getDisplayName() == null ? user.getUsername() : user.getDisplayName(),
                 "email", user.getEmail() == null ? "" : user.getEmail(),
-                "role", user.getRole().name());
+                "role", user.getRole().name(),
+                "startupPage", StartupPages.resolve(user.getStartupPage()));
     }
 }

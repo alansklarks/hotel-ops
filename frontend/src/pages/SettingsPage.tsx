@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DatabaseBackup, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { api, type AppUser, type Employee } from '@/lib/api';
+import { STARTUP_PAGES, resolveStartupPage } from '@/lib/routes';
 import { useAuthStore } from '@/store/auth';
+import { useUiStore } from '@/store/ui';
 import { toast } from '@/store/toast';
 import { useFloors, useHotel, useRoomTypes } from '@/hooks/useHotelData';
 import { formatDateTime } from '@/lib/utils';
@@ -12,7 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { StatusBadge } from '@/components/ui/badge';
 import { ConfirmDialog, EmptyState, ErrorState, Field, LoadingState } from '@/components/Modal';
 
-const TABS = ['Hotel', 'Inventory', 'Users & Employees', 'System & Backup', 'Audit Log'] as const;
+const TABS = ['My Preferences', 'Hotel', 'Inventory', 'Users & Employees', 'System & Backup', 'Audit Log'] as const;
 type Tab = (typeof TABS)[number];
 const ROLES = ['ADMIN', 'MANAGER', 'RECEPTIONIST', 'HOUSEKEEPING', 'MAINTENANCE', 'ACCOUNTANT'];
 
@@ -23,7 +25,7 @@ export default function SettingsPage() {
   // to a blank screen ("Rendered more hooks than during the previous render").
   const currentUsername = useAuthStore((s) => s.username);
   const canAdmin = role === 'ADMIN' || role === 'MANAGER';
-  const [tab, setTab] = useState<Tab>('Hotel');
+  const [tab, setTab] = useState<Tab>('My Preferences');
   return (
     <div className="space-y-5">
       <div>
@@ -38,11 +40,83 @@ export default function SettingsPage() {
           </button>
         ))}
       </div>
+      {tab === 'My Preferences' && <MyPreferencesTab />}
       {tab === 'Hotel' && <HotelTab canEdit={canAdmin} />}
       {tab === 'Inventory' && <InventoryTab canEdit={canAdmin} />}
       {tab === 'Users & Employees' && <UsersTab isAdmin={role === 'ADMIN'} canManageEmployees={canAdmin} currentUsername={currentUsername} />}
       {tab === 'System & Backup' && <SystemTab isAdmin={role === 'ADMIN'} />}
       {tab === 'Audit Log' && (canAdmin ? <AuditTab /> : <ErrorState message="Audit log is available to Administrators and Managers." />)}
+    </div>
+  );
+}
+
+function MyPreferencesTab() {
+  const { username, displayName, role, theme, setTheme, startupPage, setStartupPage } = useAuthStore();
+  const sidebarCollapsed = useUiStore((s) => s.sidebarCollapsed);
+  const toggleSidebar = useUiStore((s) => s.toggleSidebar);
+  const [selected, setSelected] = useState(startupPage);
+
+  const save = useMutation({
+    mutationFn: (page: string) => api.put<{ startupPage: string }>('/auth/me/preferences', { startupPage: page }),
+    onSuccess: (r) => { setStartupPage(r.startupPage); toast.success('Startup page saved to your account'); },
+    onError: (e) => toast.error((e as Error).message),
+  });
+
+  return (
+    <div className="space-y-5">
+      <p className="text-sm text-slate-500">
+        Signed in as <strong>{displayName ?? username}</strong> ({username}) · {role}
+      </p>
+      <div className="grid gap-5 xl:grid-cols-2">
+        <Card>
+          <CardHeader><CardTitle>Startup page</CardTitle></CardHeader>
+          <CardContent className="space-y-3">
+            <p className="text-sm text-slate-500">
+              The page shown first after you sign in. Saved to your account, so it
+              follows you on any device — it takes effect at your next sign-in.
+            </p>
+            <form onSubmit={(e) => { e.preventDefault(); save.mutate(selected); }} className="flex flex-wrap items-end gap-2">
+              <div className="min-w-52 flex-1 space-y-1.5">
+                <Field label="First page on startup / login">
+                  <Select value={selected} onChange={(e) => setSelected(e.target.value)}>
+                    {STARTUP_PAGES.map((p) => <option key={p.path} value={p.path}>{p.label} ({p.path})</option>)}
+                  </Select>
+                </Field>
+              </div>
+              <Button type="submit" disabled={save.isPending || selected === startupPage}>
+                {save.isPending ? 'Saving…' : 'Save startup page'}
+              </Button>
+            </form>
+            <p className="text-xs text-slate-400">
+              Currently: {STARTUP_PAGES.find((p) => p.path === startupPage)?.label ?? startupPage} ({startupPage})
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader><CardTitle>On this device</CardTitle></CardHeader>
+          <CardContent className="space-y-3">
+            <p className="text-sm text-slate-500">These preferences apply to this installation only.</p>
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="min-w-44 space-y-1.5">
+                <Field label="Theme">
+                  <Select value={theme} onChange={(e) => setTheme(e.target.value as typeof theme)}>
+                    <option value="system">System default</option>
+                    <option value="light">Light</option>
+                    <option value="dark">Dark</option>
+                  </Select>
+                </Field>
+              </div>
+              <div className="space-y-1.5">
+                <Field label="Sidebar">
+                  <Button type="button" variant="outline" onClick={toggleSidebar}>
+                    {sidebarCollapsed ? 'Collapsed — expand' : 'Expanded — collapse'}
+                  </Button>
+                </Field>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }
@@ -219,7 +293,7 @@ function InventoryTab({ canEdit }: { canEdit: boolean }) {
 
 function UsersTab({ isAdmin, canManageEmployees, currentUsername }: { isAdmin: boolean; canManageEmployees: boolean; currentUsername: string | null }) {
   const qc = useQueryClient();
-  const [userForm, setUserForm] = useState({ username: '', password: '', displayName: '', email: '', role: 'RECEPTIONIST' });
+  const [userForm, setUserForm] = useState({ username: '', password: '', displayName: '', email: '', role: 'RECEPTIONIST', startupPage: '/dashboard' });
   const [deletingUser, setDeletingUser] = useState<AppUser | null>(null);
   const [empForm, setEmpForm] = useState({ firstName: '', lastName: '', role: '', email: '', phone: '' });
 
@@ -229,11 +303,11 @@ function UsersTab({ isAdmin, canManageEmployees, currentUsername }: { isAdmin: b
   const invalidateUsers = () => qc.invalidateQueries({ queryKey: ['users'] });
   const createUser = useMutation({
     mutationFn: () => api.post<AppUser>('/users', userForm),
-    onSuccess: () => { toast.success('User created'); setUserForm({ username: '', password: '', displayName: '', email: '', role: 'RECEPTIONIST' }); invalidateUsers(); },
+    onSuccess: () => { toast.success('User created'); setUserForm({ username: '', password: '', displayName: '', email: '', role: 'RECEPTIONIST', startupPage: '/dashboard' }); invalidateUsers(); },
     onError: (e) => toast.error((e as Error).message),
   });
   const updateUser = useMutation({
-    mutationFn: (args: { id: number; role?: string; enabled?: boolean }) => api.put<AppUser>(`/users/${args.id}`, args),
+    mutationFn: (args: { id: number; role?: string; enabled?: boolean; startupPage?: string }) => api.put<AppUser>(`/users/${args.id}`, args),
     onSuccess: () => { toast.success('User updated'); invalidateUsers(); },
     onError: (e) => toast.error((e as Error).message),
   });
@@ -263,10 +337,11 @@ function UsersTab({ isAdmin, canManageEmployees, currentUsername }: { isAdmin: b
         <CardHeader><CardTitle>Application users (Admin only)</CardTitle></CardHeader>
         <CardContent className="space-y-4">
           {users.isLoading && <LoadingState />}
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto">
+          <table className="w-full min-w-[820px] text-sm">
             <thead>
               <tr className="border-b text-left text-xs uppercase text-slate-500 dark:border-slate-800">
-                <th className="py-2">Username</th><th>Display name</th><th>Role</th><th>Enabled</th><th></th>
+                <th className="py-2">Username</th><th>Display name</th><th>Role</th><th>Startup page</th><th>Enabled</th><th></th>
               </tr>
             </thead>
             <tbody>
@@ -280,6 +355,11 @@ function UsersTab({ isAdmin, canManageEmployees, currentUsername }: { isAdmin: b
                     </Select>
                   </td>
                   <td>
+                    <Select className="h-8 w-44" value={resolveStartupPage(u.startupPage)} onChange={(e) => updateUser.mutate({ id: u.id, startupPage: e.target.value })}>
+                      {STARTUP_PAGES.map((p) => <option key={p.path} value={p.path}>{p.label}</option>)}
+                    </Select>
+                  </td>
+                  <td>
                     <input type="checkbox" className="h-4 w-4" checked={u.enabled}
                       onChange={(e) => updateUser.mutate({ id: u.id, enabled: e.target.checked })} />
                   </td>
@@ -290,6 +370,7 @@ function UsersTab({ isAdmin, canManageEmployees, currentUsername }: { isAdmin: b
               ))}
             </tbody>
           </table>
+          </div>
           <form onSubmit={(e) => { e.preventDefault(); createUser.mutate(); }} className="grid gap-2 border-t pt-4 dark:border-slate-800 sm:grid-cols-3">
             <Input placeholder="Username *" value={userForm.username} onChange={(e) => setUserForm({ ...userForm, username: e.target.value })} required />
             <Input type="password" placeholder="Password *" value={userForm.password} onChange={(e) => setUserForm({ ...userForm, password: e.target.value })} required />
@@ -297,6 +378,9 @@ function UsersTab({ isAdmin, canManageEmployees, currentUsername }: { isAdmin: b
             <Input placeholder="Email" value={userForm.email} onChange={(e) => setUserForm({ ...userForm, email: e.target.value })} />
             <Select value={userForm.role} onChange={(e) => setUserForm({ ...userForm, role: e.target.value })}>
               {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+            </Select>
+            <Select value={userForm.startupPage} onChange={(e) => setUserForm({ ...userForm, startupPage: e.target.value })} title="Startup page (first page after login)">
+              {STARTUP_PAGES.map((p) => <option key={p.path} value={p.path}>{p.label}</option>)}
             </Select>
             <Button type="submit" disabled={createUser.isPending}>Create user</Button>
           </form>

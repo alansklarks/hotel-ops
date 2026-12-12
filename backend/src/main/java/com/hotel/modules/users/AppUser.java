@@ -35,6 +35,10 @@ public class AppUser extends BaseEntity {
     @Column(nullable = false)
     private boolean enabled = true;
 
+    /** Landing page after login (see {@link StartupPages}); stored per user. */
+    @Column(name = "startup_page", nullable = false)
+    private String startupPage = StartupPages.DEFAULT;
+
     @Column(name = "last_login_at")
     private Instant lastLoginAt;
 }

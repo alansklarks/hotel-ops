@@ -64,6 +64,39 @@ describe('auth store persistence', () => {
     expect(useAuthStore.getState().token).toBe('tok-3');
   });
 
+  it('stores the per-user startup page from login, sanitized', async () => {
+    vi.stubGlobal('window', { localStorage: null });
+    const useAuthStore = await loadStore();
+
+    // No startup page in the login payload -> dashboard default.
+    expect(useAuthStore.getState().startupPage).toBe('/dashboard');
+
+    useAuthStore.getState().setSession({ token: 'tok-p1', username: 'housekeeper', role: 'HOUSEKEEPING', startupPage: '/housekeeping' });
+    expect(useAuthStore.getState().startupPage).toBe('/housekeeping');
+
+    // A stale/foreign value must not strand the next user on a bad route.
+    useAuthStore.getState().setSession({ token: 'tok-p2', username: 'admin', role: 'ADMIN', startupPage: '/rooms/12' });
+    expect(useAuthStore.getState().startupPage).toBe('/dashboard');
+
+    useAuthStore.getState().setStartupPage('/reports');
+    expect(useAuthStore.getState().startupPage).toBe('/reports');
+    useAuthStore.getState().setStartupPage('/nope');
+    expect(useAuthStore.getState().startupPage).toBe('/dashboard');
+  });
+
+  it('clear() resets the startup page but keeps device prefs (theme)', async () => {
+    vi.stubGlobal('window', { localStorage: null });
+    const useAuthStore = await loadStore();
+
+    useAuthStore.getState().setSession({ token: 'tok-p3', username: 'receptionist', role: 'RECEPTIONIST', startupPage: '/front-desk' });
+    useAuthStore.getState().setTheme('dark');
+    useAuthStore.getState().clear();
+
+    expect(useAuthStore.getState().token).toBeNull();
+    expect(useAuthStore.getState().startupPage).toBe('/dashboard');
+    expect(useAuthStore.getState().theme).toBe('dark');
+  });
+
   it('persists to localStorage when it is available', async () => {
     const backing = new Map<string, string>();
     vi.stubGlobal('window', {

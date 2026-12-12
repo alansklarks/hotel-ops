@@ -204,6 +204,58 @@ class HotelApiIntegrationTest {
     }
 
     @Test
+    void userStartupPageDefaultsChangesAndIsReturnedAtLogin() throws Exception {
+        String receptionist = receptionistToken();
+
+        // Seeded users start on the dashboard.
+        mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"receptionist\",\"password\":\"reception123\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.startupPage").value("/dashboard"));
+
+        // Unauthenticated preference updates are rejected.
+        mockMvc.perform(put("/api/v1/auth/me/preferences").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"startupPage\":\"/calendar\"}"))
+                .andExpect(status().isUnauthorized());
+
+        // Any signed-in user can change their own startup page (not admin-only).
+        mockMvc.perform(put("/api/v1/auth/me/preferences").header("Authorization", "Bearer " + receptionist)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"startupPage\":\"/front-desk\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.startupPage").value("/front-desk"));
+
+        // ...and it is what login + /me report from then on.
+        mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"receptionist\",\"password\":\"reception123\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.startupPage").value("/front-desk"));
+        mockMvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + receptionist))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.startupPage").value("/front-desk"));
+
+        // Detail routes and unknown paths are not valid startup pages.
+        mockMvc.perform(put("/api/v1/auth/me/preferences").header("Authorization", "Bearer " + receptionist)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"startupPage\":\"/rooms/12\"}"))
+                .andExpect(status().isBadRequest());
+
+        // Admins can set another user's startup page via /users.
+        var rec = users.findByUsername("receptionist").orElseThrow();
+        mockMvc.perform(put("/api/v1/users/" + rec.getId()).header("Authorization", "Bearer " + adminToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"receptionist\",\"startupPage\":\"/housekeeping\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.startupPage").value("/housekeeping"));
+
+        // Restore the default so other tests see seeded state.
+        mockMvc.perform(put("/api/v1/auth/me/preferences").header("Authorization", "Bearer " + receptionist)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"startupPage\":\"/dashboard\"}"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void systemHealthIsPublic() throws Exception {
         mockMvc.perform(get("/api/v1/system/health")).andExpect(status().isOk());
     }

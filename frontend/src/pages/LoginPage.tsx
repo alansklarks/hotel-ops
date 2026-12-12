@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { useNavigate } from 'react-router-dom';
 import { Building2 } from 'lucide-react';
 import { api } from '@/lib/api';
+import { resolveStartupPage } from '@/lib/routes';
 import { useAuthStore } from '@/store/auth';
 import { toast } from '@/store/toast';
 import { Button } from '@/components/ui/button';
@@ -25,10 +26,10 @@ export default function LoginPage() {
 
   async function onSubmit(values: FormValues) {
     try {
-      const res = await api.post<{ token: string; username: string; role: string; displayName: string }>('/auth/login', values);
+      const res = await api.post<{ token: string; username: string; role: string; displayName: string; startupPage?: string }>('/auth/login', values);
       setSession(res);
       toast.success(`Welcome back, ${res.displayName}`);
-      navigate('/dashboard', { replace: true });
+      navigate(resolveStartupPage(res.startupPage), { replace: true });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Login failed');
     }

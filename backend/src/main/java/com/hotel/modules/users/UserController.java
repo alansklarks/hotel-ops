@@ -30,14 +30,15 @@ public class UserController {
     private final AuditService audit;
     private final CurrentUser currentUser;
 
-    public record UserDto(Long id, String username, String email, String displayName, String role, boolean enabled) {
+    public record UserDto(Long id, String username, String email, String displayName, String role, boolean enabled, String startupPage) {
         static UserDto of(AppUser u) {
-            return new UserDto(u.getId(), u.getUsername(), u.getEmail(), u.getDisplayName(), u.getRole().name(), u.isEnabled());
+            return new UserDto(u.getId(), u.getUsername(), u.getEmail(), u.getDisplayName(), u.getRole().name(), u.isEnabled(),
+                    StartupPages.resolve(u.getStartupPage()));
         }
     }
 
     public record UserRequest(@NotBlank String username, String password, String email,
-                              String displayName, String role, Boolean enabled) {}
+                              String displayName, String role, Boolean enabled, String startupPage) {}
 
     @GetMapping
     public List<UserDto> list() {
@@ -57,6 +58,7 @@ public class UserController {
         u.setDisplayName(req.displayName());
         u.setRole(parseRole(req.role()));
         u.setEnabled(req.enabled() == null || req.enabled());
+        u.setStartupPage(StartupPages.validate(req.startupPage()));
         AppUser saved = users.save(u);
         audit.log("USER_CREATED", "User", saved.getId(), saved.getUsername() + " role=" + saved.getRole());
         return UserDto.of(saved);
@@ -69,6 +71,7 @@ public class UserController {
         if (req.displayName() != null) u.setDisplayName(req.displayName());
         if (req.role() != null) u.setRole(parseRole(req.role()));
         if (req.enabled() != null) u.setEnabled(req.enabled());
+        if (req.startupPage() != null) u.setStartupPage(StartupPages.validate(req.startupPage()));
         if (req.password() != null && !req.password().isBlank()) {
             u.setPasswordHash(passwordEncoder.encode(req.password()));
         }
