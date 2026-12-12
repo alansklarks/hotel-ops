@@ -1,5 +1,56 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
+
+/**
+ * Storage for the persisted auth store that can never break login.
+ *
+ * zustand's default storage is `createJSONStorage(() => window.localStorage)`,
+ * which captures whatever `window.localStorage` is at startup. In the
+ * JavaFX WebView `window.localStorage` can be `null` (e.g. after the app
+ * crashed and its WebKit storage backend failed to initialise) — that does
+ * not throw, so the capture succeeds with a null storage and every later
+ * `setItem` throws `null is not an object (evaluating 'r.setItem')` from
+ * inside `setSession`, making login impossible. Resolve the real
+ * localStorage lazily on each call, swallow access errors, and fall back
+ * to an in-memory map so the session/theme still work for this run.
+ */
+const memoryFallback = new Map<string, string>();
+
+function browserLocalStorage(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+const safeStorage: StateStorage = {
+  getItem(name) {
+    try {
+      const value = browserLocalStorage()?.getItem(name);
+      if (value != null) return value;
+    } catch {
+      /* fall through to the in-memory copy */
+    }
+    return memoryFallback.get(name) ?? null;
+  },
+  setItem(name, value) {
+    memoryFallback.set(name, value);
+    try {
+      browserLocalStorage()?.setItem(name, value);
+    } catch {
+      /* storage unavailable/quota/corrupt — the in-memory copy still applies */
+    }
+  },
+  removeItem(name) {
+    memoryFallback.delete(name);
+    try {
+      browserLocalStorage()?.removeItem(name);
+    } catch {
+      /* ignore */
+    }
+  },
+};
 
 export type Theme = 'system' | 'light' | 'dark';
 
@@ -26,7 +77,7 @@ export const useAuthStore = create<AuthState>()(
       clear: () => set({ token: null, username: null, role: null, displayName: null }),
       setTheme: (theme) => set({ theme }),
     }),
-    { name: 'hotel-auth' },
+    { name: 'hotel-auth', storage: createJSONStorage(() => safeStorage) },
   ),
 );
 
