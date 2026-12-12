@@ -7,67 +7,6 @@ window** — no separately installed web server, Java runtime or browser require
 
 See `docs/` for architecture, database, API and deployment details.
 
-## Quick start
-
-### Desktop application (recommended)
-
-```bash
-bash scripts/package-app.sh app-image   # Linux; use deb/dmg/exe/msi on the target OS
-./dist-app/HotelManagement/bin/HotelManagement          # Windows: dist-app\HotelManagement\HotelManagement.exe
-```
-
-On first run the app creates the OS data directory (see below), seeds a demo
-hotel ("Grand Hotel", rooms 101/102/103/201) and two local accounts:
-
-| Username | Password | Role |
-|---|---|---|
-| `admin` | `admin123` | Administrator |
-| `receptionist` | `reception123` | Receptionist |
-
-Change these passwords after first login (Settings → Users & Employees).
-
-### Developer / server mode
-
-```bash
-bash scripts/build-frontend.sh        # npm build -> backend static assets
-bash scripts/build-backend.sh         # Maven wrapper, no system Maven needed
-HOTEL_SERVER_PORT=18081 HOTEL_DATA_DIR=/tmp/hotel-dev \
-  java -jar backend/target/hotel-management.jar --server-only
-# API + UI at http://127.0.0.1:18081 (desktop mode defaults to port 18080,
-# configurable in the native tray Settings window)
-```
-
-Frontend-only development with hot reload:
-
-```bash
-# terminal 1: backend in server mode on port 18081 with a scratch data dir
-HOTEL_SERVER_PORT=18081 HOTEL_DATA_DIR=/tmp/hotel-dev \
-  java -jar backend/target/hotel-management.jar --server-only
-# terminal 2:
-cd frontend && npm install && npm run dev   # http://127.0.0.1:5173 (proxies /api)
-```
-
-Requirements: JDK 21+ (Maven wrapper included), Node.js 18+.
-
-## Daily workflow
-
-Room setup → Guest registration → Reservation → Calendar assignment →
-Guest check-in → Active stay → Payment / check-out (invoice generated) →
-Housekeeping task created automatically → Cleaning → Inspection → Room available.
-
-Key rules enforced **by the backend**:
-
-- A room cannot have overlapping active reservations (check-out day is
-  exclusive, so back-to-back stays are allowed); cancelled/no-show/checked-out
-  bookings never block a room.
-- Rates are price snapshots (`BigDecimal`, hotel tax rate applied server-side);
-  later room-price changes don't rewrite history.
-- Check-in requires an assigned room that is inspected/ready and not blocked
-  by maintenance/out-of-service.
-- Check-out generates an invoice, records final payments/extras, marks any
-  outstanding balance and automatically creates a housekeeping task.
-- Maintenance tasks with room blocking make the room unbookable until completed.
-
 ## Screenshots
 
 Every page and dialog in both themes, generated from the seeded demo hotel with
@@ -141,6 +80,67 @@ never touched.
 | <img src="docs/screenshots/light/dialog-restore-database.png" width="460" alt="Restore database (confirm) (light)"> | <img src="docs/screenshots/dark/dialog-restore-database.png" width="460" alt="Restore database (confirm) (dark)"> |
 
 </details>
+
+## Quick start
+
+### Desktop application (recommended)
+
+```bash
+bash scripts/package-app.sh app-image   # Linux; use deb/dmg/exe/msi on the target OS
+./dist-app/HotelManagement/bin/HotelManagement          # Windows: dist-app\HotelManagement\HotelManagement.exe
+```
+
+On first run the app creates the OS data directory (see below), seeds a demo
+hotel ("Grand Hotel", rooms 101/102/103/201) and two local accounts:
+
+| Username | Password | Role |
+|---|---|---|
+| `admin` | `admin123` | Administrator |
+| `receptionist` | `reception123` | Receptionist |
+
+Change these passwords after first login (Settings → Users & Employees).
+
+### Developer / server mode
+
+```bash
+bash scripts/build-frontend.sh        # npm build -> backend static assets
+bash scripts/build-backend.sh         # Maven wrapper, no system Maven needed
+HOTEL_SERVER_PORT=18081 HOTEL_DATA_DIR=/tmp/hotel-dev \
+  java -jar backend/target/hotel-management.jar --server-only
+# API + UI at http://127.0.0.1:18081 (desktop mode defaults to port 18080,
+# configurable in the native tray Settings window)
+```
+
+Frontend-only development with hot reload:
+
+```bash
+# terminal 1: backend in server mode on port 18081 with a scratch data dir
+HOTEL_SERVER_PORT=18081 HOTEL_DATA_DIR=/tmp/hotel-dev \
+  java -jar backend/target/hotel-management.jar --server-only
+# terminal 2:
+cd frontend && npm install && npm run dev   # http://127.0.0.1:5173 (proxies /api)
+```
+
+Requirements: JDK 21+ (Maven wrapper included), Node.js 18+.
+
+## Daily workflow
+
+Room setup → Guest registration → Reservation → Calendar assignment →
+Guest check-in → Active stay → Payment / check-out (invoice generated) →
+Housekeeping task created automatically → Cleaning → Inspection → Room available.
+
+Key rules enforced **by the backend**:
+
+- A room cannot have overlapping active reservations (check-out day is
+  exclusive, so back-to-back stays are allowed); cancelled/no-show/checked-out
+  bookings never block a room.
+- Rates are price snapshots (`BigDecimal`, hotel tax rate applied server-side);
+  later room-price changes don't rewrite history.
+- Check-in requires an assigned room that is inspected/ready and not blocked
+  by maintenance/out-of-service.
+- Check-out generates an invoice, records final payments/extras, marks any
+  outstanding balance and automatically creates a housekeeping task.
+- Maintenance tasks with room blocking make the room unbookable until completed.
 
 ## Desktop behaviour
 
