@@ -68,6 +68,80 @@ Key rules enforced **by the backend**:
   outstanding balance and automatically creates a housekeeping task.
 - Maintenance tasks with room blocking make the room unbookable until completed.
 
+## Screenshots
+
+Every page and dialog in both themes, generated from the seeded demo hotel with
+`npm run screenshots` (see [scripts/screenshots.mjs](scripts/screenshots.mjs)).
+Click an image to open the full-size PNG.
+
+Regenerate after UI changes:
+
+```bash
+npm install
+npx playwright install chromium
+npm run screenshots          # temporary backend + Vite, writes docs/screenshots/
+# or capture an already running instance:
+npm run screenshots -- --base-url http://127.0.0.1:5173
+```
+
+The jar at `backend/target/hotel-management.jar` must exist before the
+self-contained run (`bash scripts/build-backend.sh --skip-tests`); it is started
+with a temporary data directory and seeded demo data, so the real database is
+never touched.
+
+<details>
+<summary><strong>Pages (20, light &amp; dark)</strong></summary>
+
+| Light mode | Dark mode |
+|---|---|
+| <img src="docs/screenshots/light/login.png" width="460" alt="Login (light)"> | <img src="docs/screenshots/dark/login.png" width="460" alt="Login (dark)"> |
+| <img src="docs/screenshots/light/dashboard.png" width="460" alt="Dashboard (light)"> | <img src="docs/screenshots/dark/dashboard.png" width="460" alt="Dashboard (dark)"> |
+| <img src="docs/screenshots/light/reservations.png" width="460" alt="Reservations (light)"> | <img src="docs/screenshots/dark/reservations.png" width="460" alt="Reservations (dark)"> |
+| <img src="docs/screenshots/light/calendar.png" width="460" alt="Calendar (light)"> | <img src="docs/screenshots/dark/calendar.png" width="460" alt="Calendar (dark)"> |
+| <img src="docs/screenshots/light/rooms.png" width="460" alt="Rooms (light)"> | <img src="docs/screenshots/dark/rooms.png" width="460" alt="Rooms (dark)"> |
+| <img src="docs/screenshots/light/room-detail.png" width="460" alt="Room detail (light)"> | <img src="docs/screenshots/dark/room-detail.png" width="460" alt="Room detail (dark)"> |
+| <img src="docs/screenshots/light/guests.png" width="460" alt="Guests (light)"> | <img src="docs/screenshots/dark/guests.png" width="460" alt="Guests (dark)"> |
+| <img src="docs/screenshots/light/guest-detail.png" width="460" alt="Guest detail (light)"> | <img src="docs/screenshots/dark/guest-detail.png" width="460" alt="Guest detail (dark)"> |
+| <img src="docs/screenshots/light/front-desk-check-in.png" width="460" alt="Front desk — check-in (light)"> | <img src="docs/screenshots/dark/front-desk-check-in.png" width="460" alt="Front desk — check-in (dark)"> |
+| <img src="docs/screenshots/light/front-desk-check-out.png" width="460" alt="Front desk — check-out (light)"> | <img src="docs/screenshots/dark/front-desk-check-out.png" width="460" alt="Front desk — check-out (dark)"> |
+| <img src="docs/screenshots/light/housekeeping.png" width="460" alt="Housekeeping (light)"> | <img src="docs/screenshots/dark/housekeeping.png" width="460" alt="Housekeeping (dark)"> |
+| <img src="docs/screenshots/light/maintenance.png" width="460" alt="Maintenance (light)"> | <img src="docs/screenshots/dark/maintenance.png" width="460" alt="Maintenance (dark)"> |
+| <img src="docs/screenshots/light/payments.png" width="460" alt="Payments (light)"> | <img src="docs/screenshots/dark/payments.png" width="460" alt="Payments (dark)"> |
+| <img src="docs/screenshots/light/invoices.png" width="460" alt="Invoices (light)"> | <img src="docs/screenshots/dark/invoices.png" width="460" alt="Invoices (dark)"> |
+| <img src="docs/screenshots/light/reports.png" width="460" alt="Reports (light)"> | <img src="docs/screenshots/dark/reports.png" width="460" alt="Reports (dark)"> |
+| <img src="docs/screenshots/light/settings-hotel.png" width="460" alt="Settings — Hotel (light)"> | <img src="docs/screenshots/dark/settings-hotel.png" width="460" alt="Settings — Hotel (dark)"> |
+| <img src="docs/screenshots/light/settings-inventory.png" width="460" alt="Settings — Inventory (light)"> | <img src="docs/screenshots/dark/settings-inventory.png" width="460" alt="Settings — Inventory (dark)"> |
+| <img src="docs/screenshots/light/settings-users.png" width="460" alt="Settings — Users & Employees (light)"> | <img src="docs/screenshots/dark/settings-users.png" width="460" alt="Settings — Users & Employees (dark)"> |
+| <img src="docs/screenshots/light/settings-system.png" width="460" alt="Settings — System & Backup (light)"> | <img src="docs/screenshots/dark/settings-system.png" width="460" alt="Settings — System & Backup (dark)"> |
+| <img src="docs/screenshots/light/settings-audit.png" width="460" alt="Settings — Audit Log (light)"> | <img src="docs/screenshots/dark/settings-audit.png" width="460" alt="Settings — Audit Log (dark)"> |
+
+</details>
+
+<details>
+<summary><strong>Dialogs (17, light &amp; dark)</strong></summary>
+
+| Light mode | Dark mode |
+|---|---|
+| <img src="docs/screenshots/light/dialog-help-shortcuts.png" width="460" alt="Help & keyboard shortcuts (light)"> | <img src="docs/screenshots/dark/dialog-help-shortcuts.png" width="460" alt="Help & keyboard shortcuts (dark)"> |
+| <img src="docs/screenshots/light/dialog-create-room.png" width="460" alt="Create room (light)"> | <img src="docs/screenshots/dark/dialog-create-room.png" width="460" alt="Create room (dark)"> |
+| <img src="docs/screenshots/light/dialog-archive-room.png" width="460" alt="Archive room (confirm) (light)"> | <img src="docs/screenshots/dark/dialog-archive-room.png" width="460" alt="Archive room (confirm) (dark)"> |
+| <img src="docs/screenshots/light/dialog-register-guest.png" width="460" alt="Register guest (light)"> | <img src="docs/screenshots/dark/dialog-register-guest.png" width="460" alt="Register guest (dark)"> |
+| <img src="docs/screenshots/light/dialog-new-reservation.png" width="460" alt="New reservation (light)"> | <img src="docs/screenshots/dark/dialog-new-reservation.png" width="460" alt="New reservation (dark)"> |
+| <img src="docs/screenshots/light/dialog-reservation-detail.png" width="460" alt="Reservation detail (light)"> | <img src="docs/screenshots/dark/dialog-reservation-detail.png" width="460" alt="Reservation detail (dark)"> |
+| <img src="docs/screenshots/light/dialog-edit-reservation.png" width="460" alt="Edit reservation (light)"> | <img src="docs/screenshots/dark/dialog-edit-reservation.png" width="460" alt="Edit reservation (dark)"> |
+| <img src="docs/screenshots/light/dialog-cancel-reservation.png" width="460" alt="Cancel reservation (confirm) (light)"> | <img src="docs/screenshots/dark/dialog-cancel-reservation.png" width="460" alt="Cancel reservation (confirm) (dark)"> |
+| <img src="docs/screenshots/light/dialog-check-out.png" width="460" alt="Check out (light)"> | <img src="docs/screenshots/dark/dialog-check-out.png" width="460" alt="Check out (dark)"> |
+| <img src="docs/screenshots/light/dialog-walk-in.png" width="460" alt="Walk-in guest (light)"> | <img src="docs/screenshots/dark/dialog-walk-in.png" width="460" alt="Walk-in guest (dark)"> |
+| <img src="docs/screenshots/light/dialog-new-housekeeping-task.png" width="460" alt="New housekeeping task (light)"> | <img src="docs/screenshots/dark/dialog-new-housekeeping-task.png" width="460" alt="New housekeeping task (dark)"> |
+| <img src="docs/screenshots/light/dialog-new-maintenance-request.png" width="460" alt="New maintenance request (light)"> | <img src="docs/screenshots/dark/dialog-new-maintenance-request.png" width="460" alt="New maintenance request (dark)"> |
+| <img src="docs/screenshots/light/dialog-record-payment.png" width="460" alt="Record payment (light)"> | <img src="docs/screenshots/dark/dialog-record-payment.png" width="460" alt="Record payment (dark)"> |
+| <img src="docs/screenshots/light/dialog-invoice.png" width="460" alt="Invoice detail (light)"> | <img src="docs/screenshots/dark/dialog-invoice.png" width="460" alt="Invoice detail (dark)"> |
+| <img src="docs/screenshots/light/dialog-delete-floor.png" width="460" alt="Delete floor (confirm) (light)"> | <img src="docs/screenshots/dark/dialog-delete-floor.png" width="460" alt="Delete floor (confirm) (dark)"> |
+| <img src="docs/screenshots/light/dialog-delete-user.png" width="460" alt="Delete user (confirm) (light)"> | <img src="docs/screenshots/dark/dialog-delete-user.png" width="460" alt="Delete user (confirm) (dark)"> |
+| <img src="docs/screenshots/light/dialog-restore-database.png" width="460" alt="Restore database (confirm) (light)"> | <img src="docs/screenshots/dark/dialog-restore-database.png" width="460" alt="Restore database (confirm) (dark)"> |
+
+</details>
+
 ## Desktop behaviour
 
 - Closing the main window minimizes to the **system tray** (configurable);
@@ -134,8 +208,8 @@ cd frontend && npm test          # Vitest unit tests
 ```
 backend/    Spring Boot + JavaFX desktop shell (fat jar, Flyway/SQLite)
 frontend/   React + TypeScript + Vite + Tailwind (shadcn-style components)
-scripts/    build-frontend.sh · build-backend.sh · package-app.sh (jpackage)
-docs/       architecture.md · database.md · api.md · deployment.md
+scripts/    build-frontend.sh · build-backend.sh · package-app.sh (jpackage) · screenshots.mjs
+docs/       architecture.md · database.md · api.md · deployment.md · screenshots/
 assets/     application icon
 ```
 
